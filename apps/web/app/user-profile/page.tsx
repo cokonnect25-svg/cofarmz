@@ -33,6 +33,7 @@ import {
 import { buildOpenUrl } from '@/lib/deep-link';
 import UserAvatar from '@/app/components/UserAvatar';
 import LinkifiedText from '@/app/components/LinkifiedText';
+import WhatsAppPreferences from '@/app/components/WhatsAppPreferences';
 
 const MapPicker = dynamic(() => import('@/app/components/MapPicker'), { ssr: false });
 
@@ -1594,6 +1595,10 @@ const fetchFollowersCounts = async () => {
               <span className="sr-only">{profileData?.calling_enabled === false ? 'Enable calls' : 'Disable calls'}</span>
             </button>
           </div>
+          <WhatsAppPreferences
+            key={profileData?.phone || 'profile-phone'}
+            className="mt-4 rounded-2xl border border-gray-100 bg-gray-50 p-4"
+          />
 <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-4 text-center text-xs">
   <button onClick={() => router.push('/posts')} className="cursor-pointer hover:bg-green-50 p-2 rounded transition">
     <p className="font-bold text-lg text-green-700"><i className="ph-bold ph-note-pencil"></i></p>
