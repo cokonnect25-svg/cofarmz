@@ -162,6 +162,8 @@ function service(database,send){return load('lib/whatsapp.ts',{
  const deep=load('lib/deep-link.ts');
  for(const type of core.categories){assert(deep.getInAppPathFromSharedUrl(deep.buildOpenUrl('/whatsapp',{type})));}
  assert.equal(deep.getInAppPathFromSharedUrl('https://evil.example/open?path=/whatsapp'),null);
+ assert.equal(deep.getInAppPathFromSharedUrl(deep.buildOpenUrl('/messages',{ownerId:'usr_204'})),
+  '/messages?ownerId=usr_204');
  console.log('PASS all three CTA links and external-host rejection');
 
  let pushCalls=0;let queryCalls=0;

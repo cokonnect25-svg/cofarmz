@@ -29,6 +29,8 @@ The code defaults to the following template names. Each can be overridden by set
 
 Use approved templates with the production HTTPS origin on URL buttons. Dynamic URLs must have one trailing parameter. The sender submits a URL suffix such as `usr_204` or `posts?postId=81` for button index zero, separately from body parameters.
 
+For the direct-message button, use `https://cofarmz.com/open?path=%2Fmessages&ownerId={{1}}`. The app resolves this link to the conversation with the sender. The approved button must be a dynamic website URL.
+
 ## Webhook and dispatch
 
 - Configure Meta's `messages` webhook at `/api/whatsapp/webhook`. Signed POST requests record status updates and process STOP replies.

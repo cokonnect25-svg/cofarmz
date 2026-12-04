@@ -23,6 +23,7 @@ const ALLOWED_IN_APP_PATHS = new Set([
   '/user-profile',
   '/nearby-farmers',
   '/whatsapp',
+  '/messages',
 ]);
 
 export function buildOpenUrl(path: string, params: Record<string, string | number | null | undefined> = {}) {
