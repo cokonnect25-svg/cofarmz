@@ -76,6 +76,16 @@ function service(database,send){return load('lib/whatsapp.ts',{
   return new Response(JSON.stringify({messages:[{id:'wamid.mock'}]}),{status:200});
  });
  assert.deepEqual(accepted,{kind:'accepted',id:'wamid.mock'});
+ const queued = database();
+ const values = {body:['Meena'],button:'usr_204'};
+ queued.state.rows.push({id:1,user_id:'user1',category:'direct_message_alert',
+  status:'pending',attempts:0,template_values:JSON.stringify(values)});
+ const queuedService = service(queued, async (phone, category, fetcher, restored) => {
+  assert.equal(category,'direct_message_alert');
+  assert.deepEqual(restored,values);
+  return {kind:'accepted',id:'wamid.restored'};
+ });
+ assert.equal((await queuedService.processWhatsAppQueue()).accepted,1);
  const direct = await core.sendTemplate('919876543210','direct_message_alert',async (_,options)=>{
   assert.deepEqual(JSON.parse(options.body).template,{
    name:'cofarmz_direct_message_alert',language:{code:'en'},components:[

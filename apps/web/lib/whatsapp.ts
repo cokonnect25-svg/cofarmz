@@ -24,7 +24,7 @@ export async function enqueueWhatsAppEvent(
  const excluded = 'excludeUserId' in audience ? audience.excludeUserId || '' : '';
  if (!userId && !creatorId && !groupId && !('everyone' in audience)) return;
  try {
-  const payload = JSON.stringify({...values, ...(groupId ? {groupId} : {})});
+  const payload = sql.json({...values, ...(groupId ? {groupId} : {})});
   const recipients = userId ? sql`p.user_id=${userId}`
    : creatorId ? sql`p.user_id!=${creatorId} AND EXISTS (SELECT 1 FROM follows f
        WHERE f.user_id=p.user_id AND f.following_id=${creatorId} AND f.status='accepted')`
@@ -84,6 +84,13 @@ export async function enqueueWhatsAppReminders() {
   if (reminder) await enqueueWhatsAppEvent('profile_listing_reminder', clock.day, reminder, audience);
  }
 }
+function readTemplateValues(value: unknown): TemplateValues {
+ // Older rows may contain a JSON string inside the JSONB column.
+ if (typeof value === 'string') {
+  try { value = JSON.parse(value); } catch { return {}; }
+ }
+ return value && typeof value === 'object' && !Array.isArray(value) ? value as TemplateValues : {};
+}
 export async function processWhatsAppQueue() {
  if (process.env.WHATSAPP_ENABLED !== 'true') return { disabled: true };
  const connection = await sql.reserve();
@@ -116,9 +123,10 @@ export async function processWhatsAppQueue() {
       FROM whatsapp_preferences p JOIN "user" u ON u.id=p.user_id WHERE p.user_id=${row.user_id} FOR UPDATE OF p`;
     const category = row.category as NotificationCategory;
     const phone = normalizeWhatsAppPhone(p?.registered_phone);
+    let values = readTemplateValues(row.template_values);
     const preference = category === 'crop_match' ? 'nearby_matches'
      : category === 'profile_listing_reminder'
-       ? (row.template_values?.button === 'user-profile?addCrop=true' ? 'crop_addition' : 'profile_completion')
+       ? (values.button === 'user-profile?addCrop=true' ? 'crop_addition' : 'profile_completion')
        : !isProductionCategory(category) ? category : null;
     if (!p?.opted_in || (preference !== null && !p[preference]) || !phone || phone !== p.phone ||
       (category==='profile_completion' && p.latitude!=null && p.longitude!=null) ||
@@ -132,14 +140,13 @@ export async function processWhatsAppQueue() {
     if ((!isProductionCategory(category) && !categories.every(c => process.env['WHATSAPP_TEMPLATE_' + c.toUpperCase()])) || process.env.WHATSAPP_TEMPLATES_APPROVED !== 'true') { await tx`UPDATE whatsapp_outbox SET status='pending',next_attempt_at=now()+interval '1 hour' WHERE id=${row.id}`; return; }
     if (category === 'fpo_group_update') {
      const [membership] = await tx`SELECT EXISTS(SELECT 1 FROM farmer_fpo_assignments a
-       WHERE a.farmer_id=${row.user_id} AND a.group_id=${row.template_values?.groupId || null}
+       WHERE a.farmer_id=${row.user_id} AND a.group_id=${values.groupId || null}
        AND can_receive_fpo_message(a.farmer_id,a.group_id)) AS allowed`;
      if (!membership?.allowed) {
       await tx`UPDATE whatsapp_outbox SET status='cancelled' WHERE id=${row.id}`;
       counts.skipped++; return;
      }
     }
-    let values = row.template_values || {};
     if (category === 'yield_date_overdue' || category === 'profile_listing_reminder' || category === 'evening_explore') {
      const [current] = await tx`SELECT lower(u.role) AS role,u.role_id,u.latitude,u.longitude,u.supplier_types,
        ((now() AT TIME ZONE 'Asia/Kolkata')::date)::text AS day,
