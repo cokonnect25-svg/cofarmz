@@ -1,6 +1,14 @@
+import { enqueueWhatsAppEvent } from '@/lib/whatsapp';
 import sql from '@/app/api/utils/sql';
 import { sendPushToAllUsers, sendPushToUser } from '@/app/api/utils/push';
 export async function deliverAnnouncement(groupId: string | null, payload: Parameters<typeof sendPushToUser>[1]) {
+  if (groupId) {
+    await enqueueWhatsAppEvent('fpo_group_update', `announcement:${payload.tag}`, {}, {groupId});
+  } else {
+    const announcementId = String(payload.data?.announcementId || '');
+    await enqueueWhatsAppEvent('global_announcement', announcementId,
+      {body:[payload.title.replace(/^Announcement: /, '')],button:announcementId}, {everyone:true});
+  }
   if (!groupId) return sendPushToAllUsers(payload);
   const members = await sql`SELECT farmer_id FROM farmer_fpo_assignments WHERE group_id=${groupId} AND can_receive_fpo_message(farmer_id,group_id)`;
   const result = { attempted:0,succeeded:0,failed:0 };

@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic';
+import { enqueueWhatsAppEvent } from "@/lib/whatsapp";
 import sql from "@/app/api/utils/sql";
 import { NextResponse } from "next/server";
 
@@ -10,12 +11,17 @@ export async function POST() {
       SET status = 'cancelled'
       WHERE status = 'pending'
         AND created_at < NOW() - INTERVAL '2 days'
-      RETURNING id, machinery_name
+      RETURNING id, machinery_name, user_id
     `;
+
+    for (const booking of result) {
+      await enqueueWhatsAppEvent('booking_status', `${booking.id}:cancelled`,
+        {body:[booking.machinery_name, 'cancelled']}, {userId:booking.user_id});
+    }
 
     return NextResponse.json({
       cancelled: result.length,
-      items: result,
+      items: result.map(({ id, machinery_name }) => ({ id, machinery_name })),
     });
   } catch (error) {
     console.error("Auto-cancel error:", error);

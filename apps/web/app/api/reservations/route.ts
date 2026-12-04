@@ -1,3 +1,4 @@
+import { enqueueWhatsAppEvent } from '@/lib/whatsapp';
 export const dynamic = 'force-dynamic';
 import sql from "@/app/api/utils/sql";
 import { NextResponse, NextRequest } from "next/server";
@@ -129,6 +130,7 @@ export async function POST(request: Request) {
     `.catch(() => []);
     const renter = renterRows[0];
 
+    await enqueueWhatsAppEvent('booking_request', String(result[0].id), {body:[renter?.name || 'a CoFarmz member', machinery_name]}, {userId:owner_id});
     await sendPushToUser(owner_id, {
       title: "New Booking Request",
       body: `${renter?.name || 'A renter'} wants to book ${machinery_name}`,
@@ -183,6 +185,11 @@ export async function PUT(request: Request) {
       cancelled: "cancelled",
       completed: "completed",
     };
+    const templateStatus = status === 'pending' ? 'pending' : statusLabels[status];
+    if (templateStatus) {
+      await enqueueWhatsAppEvent('booking_status', `${result[0].id}:${status}`,
+        {body:[result[0].machinery_name, templateStatus]}, {userId:result[0].user_id});
+    }
     await sendPushToUser(result[0].user_id, {
       title: `Booking ${statusLabels[status] || status}`,
       body: `Your booking for ${result[0].machinery_name} was ${statusLabels[status] || status}`,

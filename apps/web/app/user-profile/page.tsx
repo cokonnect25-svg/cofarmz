@@ -2,6 +2,7 @@
 
 import { isValidCropYieldDate } from '@/lib/crop-yield-date';
 import { fpoFetch } from '@/lib/fpo-fetch';
+import type { MarketQuote } from '@/lib/market-prices';
 import TalukSelect from '@/components/TalukSelect';
 import DistrictSelect from '@/components/DistrictSelect';
 import MyDigitalFpo from '@/components/MyDigitalFpo';
@@ -453,6 +454,12 @@ function ProfileContent() {
   const [favoriteEquipment, setFavoriteEquipment] = useState<FavoriteEquipment[]>([]);
   const [loadingFavorites, setLoadingFavorites] = useState(false);
   const [farmerCrops, setFarmerCrops] = useState<FarmerCrop[]>([]);
+  const [marketPrices, setMarketPrices] = useState<{
+    scope: string;
+    prices: Record<string, MarketQuote>;
+    needsLocation?: boolean;
+    failed?: boolean;
+  } | null>(null);
   const [productCount, setProductCount] = useState(0);
   const [newCrop, setNewCrop] = useState({
     crop_name: '', comment: '', cultivated_acres: '', expertise_level: 'Beginner',
@@ -605,6 +612,44 @@ const [processingFollow, setProcessingFollow] = useState<string | null>(null);
   const videoRefsMap = useRef<{ [key: string]: HTMLVideoElement | null }>({});
   const [userReviews, setUserReviews] = useState<{ [key: number]: any }>({});
   const [userRole, setUserRole] = useState<'farmer' | 'buyer' | 'supplier' | 'fpo'>('buyer');
+  const marketPriceScope = user?.id && userRole === 'farmer' && expandedSection === 'crops' &&
+    farmerCrops.some(crop => !crop.is_crop_waste && crop.crop_type !== 'buy')
+    ? JSON.stringify([user.id, profileData?.district_id, farmerCrops.map(crop => [crop.id, crop.crop_name, crop.is_crop_waste, crop.crop_type])])
+    : '';
+  const visibleMarketPrices = marketPriceScope && marketPrices?.scope === marketPriceScope ? marketPrices : null;
+
+  useEffect(() => {
+    if (!marketPriceScope) return;
+    const controller = new AbortController();
+    let pending = false;
+
+    async function refresh() {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const response = await fpoFetch('/api/farmer-crops/market-prices', { signal: controller.signal, cache: 'no-store' });
+        if (!response.ok) throw new Error('Market prices unavailable');
+        const data = await response.json();
+        if (!data.prices || typeof data.prices !== 'object') throw new Error('Invalid market price response');
+        if (!controller.signal.aborted) {
+          setMarketPrices({ scope: marketPriceScope, prices: data.prices, needsLocation: data.needsLocation });
+        }
+      } catch {
+        if (!controller.signal.aborted) setMarketPrices({ scope: marketPriceScope, prices: {}, failed: true });
+      } finally {
+        pending = false;
+      }
+    }
+
+    void refresh();
+    const timer = window.setInterval(refresh, 60 * 60 * 1000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [marketPriceScope]);
   const [supplierTypes, setSupplierTypes] = useState<Array<'commodities' | 'equipment'>>([]);
   const [isUpdatingCallPreference, setIsUpdatingCallPreference] = useState(false);
   const [showCallModal, setShowCallModal] = useState(false);
@@ -1642,6 +1687,22 @@ const fetchFollowersCounts = async () => {
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
                         {crop.expertise_level && <p>Level: {crop.expertise_level}</p>}
                         {crop.is_crop_waste && <p className="text-orange-700 font-semibold">🌾 Crop Waste</p>}
+                        {marketPriceScope && !crop.is_crop_waste && crop.crop_type !== 'buy' && (() => {
+                          const quote = visibleMarketPrices?.prices[crop.id];
+                          return quote ? (
+                            <div className="mt-1 rounded-md bg-green-100 px-2 py-1 text-green-900">
+                              <p className="font-semibold">Mandi price ₹{quote.price.toLocaleString('en-IN')} / quintal</p>
+                              <p>{quote.market}{quote.variety ? ` · ${quote.variety}` : ''} · {quote.date.split('-').reverse().join('/')}</p>
+                            </div>
+                          ) : (
+                            <p className="text-gray-600">
+                              {!visibleMarketPrices ? 'Checking mandi price…' : visibleMarketPrices.needsLocation
+                                ? 'Set your profile state and district to see mandi prices.'
+                                : visibleMarketPrices.failed ? 'Mandi prices temporarily unavailable.'
+                                  : 'No mandi price reported for this crop in your district.'}
+                            </p>
+                          );
+                        })()}
                         {crop.expected_yield_date && <p className="text-green-700 font-medium">{userRole === 'farmer' || userRole === 'fpo' ? 'Expected Yield' : 'Want to Buy By'}: {new Date(crop.expected_yield_date).toLocaleDateString()}</p>}
                         {crop.expected_yield_quantity && <p className="text-green-700 font-medium">Quantity: {crop.expected_yield_quantity} {crop.expected_yield_quantity_uom}</p>}
                         {/* ── NEW: show grade & certificate badge in list ── */}

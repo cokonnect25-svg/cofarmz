@@ -1,3 +1,4 @@
+import { enqueueWhatsAppEvent } from '@/lib/whatsapp';
 export const dynamic = 'force-dynamic';
 import sql from "@/app/api/utils/sql";
 import { NextResponse } from "next/server";
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
     `.catch(() => []);
     const requester = requesterRows[0];
 
+    await enqueueWhatsAppEvent('follow_request', String(result[0].id ?? `${userId}:${result[0].created_at}`), {body:[requester?.name || 'a CoFarmz member']}, {userId:followingId});
     await sendPushToUser(followingId, {
       title: "New Follow Request",
       body: `${requester?.name || "Someone"} wants to follow you`,

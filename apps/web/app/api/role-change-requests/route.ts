@@ -1,3 +1,4 @@
+import { enqueueWhatsAppEvent } from '@/lib/whatsapp';
 import { requireActor, fpoError, FpoError } from '@/lib/fpo-access';
 import { assignFarmer } from '@/lib/fpo-assignment';
 import { resolveLegacyLocation } from '@/lib/fpo-location';
@@ -187,6 +188,7 @@ export async function PATCH(request: Request) {
     return pending;
     });
 
+    await enqueueWhatsAppEvent('role_change_decision', String(reviewed.id), {body:[reviewed.requested_role, action]}, {userId:reviewed.user_id});
     await sendPushToUser(reviewed.user_id, {
       title: `Role-change request ${action}`,
       body: action === "approved"

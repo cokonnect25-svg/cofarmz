@@ -1,4 +1,4 @@
-import { enqueueWhatsApp, matchEventKey } from '@/lib/whatsapp';
+import { enqueueWhatsAppEvent, matchEventKey } from '@/lib/whatsapp';
 import sql from "@/app/api/utils/sql";
 import { sendPushToUser } from "@/app/api/utils/push";
 
@@ -84,8 +84,10 @@ export async function sendCropMatchPushes(
 
     // WhatsApp queues independently; enqueue failures never interrupt FCM.
     await Promise.all([
-      enqueueWhatsApp(sourceUserId, 'nearby_matches', matchEventKey(matches.map(m=>m.id),cropName)),
-      ...matches.map(match=>enqueueWhatsApp(match.id,'nearby_matches',matchEventKey([sourceUserId],cropName))),
+      enqueueWhatsAppEvent('crop_match', matchEventKey([matches[0].id], cropName),
+        {body:[cropName, matches[0].name || 'your crop match'],button:matches[0].id}, {userId:sourceUserId}),
+      ...matches.map(match => enqueueWhatsAppEvent('crop_match', matchEventKey([sourceUserId],cropName),
+        {body:[cropName, source.name || 'your crop match'],button:sourceUserId}, {userId:match.id})),
       sendPushToUser(sourceUserId, {
         title: `Your ${cropName} connection starts here 🌾`,
         body: `${matches[0].name || `A nearby ${matchRoleLabel}`} matches your crop interest. Tap to explore their profile and connect.`,

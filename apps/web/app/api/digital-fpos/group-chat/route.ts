@@ -1,3 +1,4 @@
+import { enqueueWhatsAppEvent } from '@/lib/whatsapp';
 import sql from '@/app/api/utils/sql';
 import { NextResponse } from 'next/server';
 import { requireActor, canReviewFpos, fpoError, FpoError } from '@/lib/fpo-access';
@@ -28,8 +29,9 @@ export async function POST(request:Request){
     if(typeof input.body!=='string'||!input.body.trim()||input.body.trim().length>5000)throw new FpoError('Enter a message of 1 to 5000 characters');
     const [message]=await sql`INSERT INTO fpo_group_chat(group_id,sender_id,body)
       SELECT g.id,${actor.id},${input.body.trim()} FROM farmer_groups g JOIN digital_fpos f ON f.id=g.digital_fpo_id
-      WHERE g.digital_fpo_id=${input.fpoId} AND f.status='active' AND (${canReviewFpos(actor.role)} OR can_receive_fpo_message(${actor.id},g.id)) RETURNING id`;
+      WHERE g.digital_fpo_id=${input.fpoId} AND f.status='active' AND (${canReviewFpos(actor.role)} OR can_receive_fpo_message(${actor.id},g.id)) RETURNING id, group_id`;
     if(!message)throw new FpoError('Only farmers tagged to this active FPO can send group messages',403);
+    await enqueueWhatsAppEvent('fpo_group_update', `chat:${message.id}`, {}, {groupId:message.group_id, excludeUserId:actor.id});
     return NextResponse.json({success:true},{status:201,headers});
   }catch(e){return fpoError(e);}
 }

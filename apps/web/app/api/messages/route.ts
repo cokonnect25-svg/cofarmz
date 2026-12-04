@@ -1,3 +1,4 @@
+import { enqueueWhatsAppEvent } from '@/lib/whatsapp';
 export const dynamic = 'force-dynamic';
 import sql from "@/app/api/utils/sql";
 import { NextRequest, NextResponse } from "next/server";
@@ -163,6 +164,7 @@ export async function POST(request: Request) {
                 ? 'Shared a location'
                 : 'Sent you a file';
 
+    await enqueueWhatsAppEvent('direct_message_alert', String(result[0].id), {body:[sender?.name || 'a CoFarmz member'],button:senderId}, {userId:receiverId});
     await sendPushToUser(receiverId, {
       title: sender?.name || 'New message',
       body: preview,

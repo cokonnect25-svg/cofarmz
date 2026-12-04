@@ -76,6 +76,38 @@ function service(database,send){return load('lib/whatsapp.ts',{
   return new Response(JSON.stringify({messages:[{id:'wamid.mock'}]}),{status:200});
  });
  assert.deepEqual(accepted,{kind:'accepted',id:'wamid.mock'});
+ const direct = await core.sendTemplate('919876543210','direct_message_alert',async (_,options)=>{
+  assert.deepEqual(JSON.parse(options.body).template,{
+   name:'cofarmz_direct_message_alert',language:{code:'en'},components:[
+    {type:'body',parameters:[{type:'text',text:'Meena'}]},
+    {type:'button',sub_type:'url',index:'0',parameters:[{type:'text',text:'usr_204'}]}
+   ]
+  });
+  return Response.json({messages:[{id:'wamid.direct'}]});
+ },{body:['Meena'],button:'usr_204'});
+ assert.deepEqual(direct,{kind:'accepted',id:'wamid.direct'});
+ assert.deepEqual(core.templateComponents('fpo_group_update',{}),[]);
+ assert.equal(core.templateComponents('social_like',{body:['Meena','post'],button:'//example.com'}),null);
+ assert.equal(core.templateComponents('booking_request',{body:['Meena']}),null);
+ for (const [category, values] of Object.entries({
+  booking_request:{body:['Arun Kumar','Mahindra 575 DI']},
+  booking_status:{body:['Mahindra 575 DI','confirmed']},
+  role_change_decision:{body:['buyer','approved']},
+  follow_request:{body:['Meena']},
+  followed_member_update:{body:['Meena','a new equipment listing'],button:'machinery-details?id=42'},
+  crop_match:{body:['Tomato','Meena'],button:'usr_204'},
+  social_like:{body:['Arun','reel comment'],button:'reels?reelId=42'},
+  social_comment:{body:['Arun','post'],button:'posts?postId=81'},
+  social_reply:{body:['Meena','reel'],button:'reels?reelId=42'},
+  social_mention:{body:['Meena','post'],button:'posts?postId=81'},
+  global_announcement:{body:['November community roundup'],button:'135'},
+  yield_date_overdue:{body:['Tomato, Okra']},
+  profile_listing_reminder:{body:['your crops'],button:'user-profile?addCrop=true'},
+  evening_explore:{},
+ })) {
+  assert.equal(core.templateName(category), 'cofarmz_' + category);
+  assert.ok(core.templateComponents(category, values), category);
+ }
  const limited=await core.sendTemplate('919876543210','nearby_matches',async()=>new Response(JSON.stringify({error:{code:130429}}),{status:429,headers:{'retry-after':'600'}}));
  assert.equal(limited.kind,'retry');assert.equal(limited.delay,600);
  assert.equal((await core.sendTemplate('919876543210','nearby_matches',async()=>new Response('{}',{status:401}))).kind,'failed');
@@ -123,7 +155,7 @@ function service(database,send){return load('lib/whatsapp.ts',{
  console.log('PASS all three CTA links and external-host rejection');
 
  let pushCalls=0;let queryCalls=0;
- const failingDb=async()=>{throw new Error('simulated queue database failure');};
+ const failingDb=()=>{throw new Error('simulated queue database failure');};
  const waFailure=service({db:failingDb},async()=>{throw new Error('must not send');});
  const cropTrigger=load('app/api/utils/crop-match-push.ts',{
   '@/lib/whatsapp':waFailure,

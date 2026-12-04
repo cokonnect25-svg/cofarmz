@@ -1,3 +1,4 @@
+import { enqueueWhatsAppEvent } from '@/lib/whatsapp';
 import { requireActor, FpoError, fpoError } from '@/lib/fpo-access';
 import { validateCropProfileFields } from '@/lib/crop-profile-fields';
 import { isValidCropYieldDate } from '@/lib/crop-yield-date';
@@ -136,6 +137,7 @@ export async function POST(request: Request) {
 
     await sendCropMatchPushes(user_id, trimmedCropName);
     const creators = await sql`SELECT name FROM "user" WHERE id=${user_id} LIMIT 1`;
+    await enqueueWhatsAppEvent('followed_member_update', `farmer-crops:${result[0].id}`, {body:[creators[0]?.name || 'a CoFarmz member', is_crop_waste ? 'a new crop-waste listing' : 'a new crop listing'],button:`farmer-profile?id=${user_id}`}, {followersOf:user_id});
     await sendPushToFollowers(user_id, {
       title: `New ${is_crop_waste ? "crop waste" : "crop"} from ${creators[0]?.name || "a member"}`,
       body: `${creators[0]?.name || "A member"} added ${trimmedCropName}`,

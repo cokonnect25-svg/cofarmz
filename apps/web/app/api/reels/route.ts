@@ -1,3 +1,4 @@
+import { enqueueWhatsAppEvent } from '@/lib/whatsapp';
 export const dynamic = 'force-dynamic';
 import sql from "@/app/api/utils/sql";
 import { NextResponse } from "next/server";
@@ -146,6 +147,7 @@ export async function POST(request: Request) {
     `;
 
     const creators = await sql`SELECT name FROM "user" WHERE id=${userId} LIMIT 1`;
+    await enqueueWhatsAppEvent('followed_member_update', `reels:${result[0].id}`, {body:[creators[0]?.name || 'a CoFarmz member', 'a new reel'],button:`reels?reelId=${result[0].id}`}, {followersOf:userId});
     await sendPushToFollowers(userId, {
       title: `New reel from ${creators[0]?.name || "a member"}`,
       body: caption?.slice(0, 180) || "Check out their latest reel",

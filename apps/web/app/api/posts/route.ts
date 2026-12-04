@@ -1,3 +1,4 @@
+import { enqueueWhatsAppEvent } from '@/lib/whatsapp';
 import sql from '@/app/api/utils/sql';
 import { NextResponse } from 'next/server';
 import { sendPushToFollowers } from '@/app/api/utils/push';
@@ -75,6 +76,7 @@ export async function POST(request: Request) {
     await ensureSchema();
     const result = await sql`INSERT INTO profile_posts (user_id, content, image_url, audience) VALUES (${userId}, ${content}, ${body.image_url || null}, ${audience}) RETURNING *`;
     const creators = await sql`SELECT name FROM "user" WHERE id=${userId} LIMIT 1`;
+    await enqueueWhatsAppEvent('followed_member_update', `posts:${result[0].id}`, {body:[creators[0]?.name || 'a CoFarmz member', 'a new post'],button:`posts?postId=${result[0].id}`}, {followersOf:userId});
     await sendPushToFollowers(userId, {
       title: `New post from ${creators[0]?.name || 'a member'}`,
       body: content.slice(0, 180),

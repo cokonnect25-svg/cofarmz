@@ -1,3 +1,4 @@
+import { enqueueWhatsAppEvent } from '@/lib/whatsapp';
 import sql from "@/app/api/utils/sql";
 import { sendPushToUser } from "@/app/api/utils/push";
 
@@ -74,6 +75,14 @@ export async function addSocialNotification(input: {
     reel_comment_like: "liked your reel comment",
     post_comment_like: "liked your post comment",
   };
+  const medium = input.reelId ? 'reel' : 'post';
+  const action = input.type.endsWith('_like') ? 'like' : input.type.endsWith('_reply') ? 'reply'
+    : input.type.endsWith('_mention') ? 'mention' : 'comment';
+  await enqueueWhatsAppEvent(`social_${action}`,
+    `${input.actorId}:${input.type}:${input.commentId || input.reelId || input.postId}`,
+    {body:[actorName, input.type.endsWith('_comment_like') ? `${medium} comment` : medium],
+     button:input.reelId ? `reels?reelId=${input.reelId}` : `posts?postId=${input.postId}`},
+    {userId:input.recipientId});
   await sendPushToUser(input.recipientId, {
     title: `${actorName} ${labels[input.type]}`,
     body: input.preview?.slice(0, 180) || "Tap to view the activity",
