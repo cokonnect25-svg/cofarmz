@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { getApiUrl } from '@/lib/api';
 import { fpoFetch as authenticatedFetch } from '@/lib/fpo-fetch';
-import { Bell } from 'lucide-react';
+import { Bell, MessageCircleMore } from 'lucide-react';
 import UserAvatar from '@/app/components/UserAvatar';
 import SideNav from '@/app/components/SideNav';
 import GooglePlayBadge from '@/app/components/GooglePlayBadge';
@@ -62,13 +62,11 @@ export default function TopNav() {
 
   const [selectedLang, setSelectedLang] = useState('en');
   const [showNotifPanel, setShowNotifPanel] = useState(false);
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [profileImage, setProfileImage] = useState<string | null>(null);
 
   const notifRef = useRef<HTMLDivElement>(null);
-  const profileRef = useRef<HTMLDivElement>(null);
   // Add this state near the other notification states
 const [showAllNotifications, setShowAllNotifications] = useState(false);
 const [pendingCount, setPendingCount] = useState(0);
@@ -159,9 +157,6 @@ const [pendingCount, setPendingCount] = useState(0);
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
         setShowNotifPanel(false);
       }
-      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
-        setShowProfileMenu(false);
-      }
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
@@ -193,7 +188,6 @@ const handleOpenNotifPanel = () => {
     { href: '/machinery-list', label: 'Fleets', icon: 'ph-tractor' },
     { href: '/reels', label: 'Farm Tales', icon: 'ph-video' },
     { href: '/nearby-farmers', label: 'Farmers & Buyers', icon: 'ph-users' },
-    { href: '/chat', label: 'Messages', icon: 'ph-chat-circle' },
   ];
 
   return (
@@ -206,13 +200,9 @@ const handleOpenNotifPanel = () => {
         <div className="app-bar-inner h-[64px] flex items-center gap-1.5 sm:gap-3 xl:gap-6 min-w-0">
 
           <SideNav
-            links={navLinks}
             pathname={pathname}
             isAuthenticated={isAuthenticated}
-            onOpen={() => {
-              setShowNotifPanel(false);
-              setShowProfileMenu(false);
-            }}
+            onOpen={() => setShowNotifPanel(false)}
           />
 
           {/* Logo */}
@@ -290,10 +280,19 @@ const handleOpenNotifPanel = () => {
 
             {isAuthenticated ? (
               <>
+                <Link
+                  href="/chat"
+                  aria-label="Messages"
+                  aria-current={pathname === '/chat' ? 'page' : undefined}
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full text-gray-700 transition-colors hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 aria-[current=page]:bg-green-50 aria-[current=page]:text-green-700"
+                >
+                  <MessageCircleMore size={22} aria-hidden="true" />
+                </Link>
                 {/* Notification Bell */}
                 <div className="relative" ref={notifRef}>
 <button
   onClick={() => router.push('/notifications')}
+  aria-label="Notifications"
   className="relative p-2 hover:bg-gray-100 rounded-full transition"
 >
   <Bell className="w-5 h-5 text-gray-700" />
@@ -432,51 +431,18 @@ const handleOpenNotifPanel = () => {
 
                 <div className="hidden md:block w-px h-6 bg-gray-200" />
 
-                {/* Profile and About menu */}
-                <div className="relative" ref={profileRef}>
-                <button
-                  className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-gray-50 transition-colors"
-                  aria-expanded={showProfileMenu}
-                  aria-label="Open profile menu"
+                <Link
+                  href="/user-profile"
+                  aria-label="My Profile"
+                  aria-current={pathname === '/user-profile' ? 'page' : undefined}
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700"
                 >
                   <UserAvatar
                     image={profileImage}
                     name={user?.name || 'Profile'}
                     size={32}
-                    className="w-8 h-8 rounded-full object-cover ring-2 ring-green-100"
+                    className="size-8 rounded-full object-cover ring-2 ring-green-100"
                   />
-                  <span className="hidden md:block text-[13px] font-semibold text-gray-700 max-w-[90px] truncate">
-                    {user?.name?.split(' ')[0] || 'Profile'}
-                  </span>
-                  <i className="ph ph-caret-down text-gray-400 text-xs hidden md:block" />
-                </button>
-                {showProfileMenu && (
-                  <div className="absolute right-0 top-12 z-[10000] w-52 overflow-hidden rounded-2xl border border-gray-100 bg-white py-1 shadow-2xl">
-                    <button onClick={() => { setShowProfileMenu(false); router.push('/user-profile'); }} className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-green-50 active:bg-green-100">
-                      <span className="grid h-9 w-9 place-items-center rounded-xl bg-green-100 text-green-700"><i className="ph-bold ph-user text-base" /></span>
-                      <span><span className="block text-sm font-bold text-gray-900">My Profile</span><span className="block text-[11px] text-gray-500">View and manage profile</span></span>
-                    </button>
-                    <div className="mx-3 border-t border-gray-100" />
-                    <button onClick={() => { setShowProfileMenu(false); router.push('/about'); }} className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-teal-50 active:bg-teal-100">
-                      <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-100 text-teal-700"><i className="ph-bold ph-info text-base" /></span>
-                      <span><span className="block text-sm font-bold text-gray-900">About Us</span><span className="block text-[11px] text-gray-500">Learn about CoFarmz</span></span>
-                    </button>
-                  </div>
-                )}
-                </div>
-
-                {/* Mobile Messages button */}
-                <Link
-                  href="/chat"
-                  className={`md:hidden flex items-center justify-center w-10 h-10 rounded-full transition-colors ${
-                    pathname?.startsWith('/chat')
-                      ? 'bg-amber-50 text-amber-600'
-                      : 'text-gray-700 hover:bg-gray-100'
-                  }`}
-                  title="Messages"
-                  aria-label="Open messages"
-                >
-                  <i className={`${pathname?.startsWith('/chat') ? 'ph-fill' : 'ph-bold'} ph-chat-circle text-[22px]`} />
                 </Link>
               </>
             ) : (

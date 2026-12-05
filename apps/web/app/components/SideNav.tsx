@@ -1,8 +1,12 @@
 ﻿'use client';
 
-import { ChevronRight, Menu, X } from 'lucide-react';
+import { CalendarDays, ChevronRight, LogOut, Menu, MessagesSquare, X } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/hooks/useAuth';
 import { useRef, useState } from 'react';
+import BookingRequestBadge from '@/app/components/BookingRequestBadge';
+import { useBookingRequests } from '@/hooks/useBookingRequests';
 
 const quickActions = [
   { href: '/posts', label: 'New Post', icon: 'ph-note-pencil', description: 'Share an update with CoFarmz' },
@@ -12,23 +16,43 @@ const quickActions = [
 ];
 
 interface SideNavProps {
-  links: { href: string; label: string; icon: string }[];
   pathname: string | null;
   isAuthenticated: boolean;
   onOpen: () => void;
 }
 
-export default function SideNav({ links, pathname, isAuthenticated, onOpen }: SideNavProps) {
+export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavProps) {
   const drawer = useRef<HTMLDialogElement>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+  const { signOut } = useAuth();
+  const router = useRouter();
 
+  const { pendingCount, refreshRequests } = useBookingRequests();
+  const bookingsActive = pathname === '/bookings';
+  const messagesActive = pathname === '/chat';
   const closeDrawer = () => drawer.current?.close();
+
+  async function handleSignOut() {
+    setIsSigningOut(true);
+    setSignOutError('');
+    try {
+      await signOut();
+      closeDrawer();
+      router.replace('/login');
+    } catch {
+      setSignOutError('Could not sign out. Try again.');
+    } finally {
+      setIsSigningOut(false);
+    }
+  }
 
   return (
     <>
       <button
         type="button"
-        aria-label="Open navigation menu"
+        aria-label={pendingCount ? `Open navigation menu, ${pendingCount} pending booking requests` : 'Open navigation menu'}
         aria-haspopup="dialog"
         aria-controls="cofarmz-side-nav"
         aria-expanded={isOpen}
@@ -36,10 +60,12 @@ export default function SideNav({ links, pathname, isAuthenticated, onOpen }: Si
           drawer.current?.showModal();
           setIsOpen(true);
           onOpen();
+          if (isAuthenticated) void refreshRequests();
         }}
-        className="grid size-11 shrink-0 place-items-center rounded-xl bg-green-50 text-green-800 transition-colors hover:bg-green-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700"
+        className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-green-50 text-green-800 transition-colors hover:bg-green-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700"
       >
         <Menu size={22} aria-hidden="true" />
+        {pendingCount > 0 && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-red-600 ring-2 ring-green-50" />}
       </button>
 
       <dialog
@@ -53,7 +79,7 @@ export default function SideNav({ links, pathname, isAuthenticated, onOpen }: Si
         className="fixed inset-y-0 left-0 right-auto m-0 h-full max-h-none w-[min(22rem,90vw)] max-w-none overflow-y-auto overscroll-contain bg-white p-0 text-gray-900 shadow-2xl backdrop:bg-gray-950/50"
       >
         <div
-          className="min-h-full"
+          className="flex min-h-full flex-col"
           style={{
             paddingLeft: 'env(safe-area-inset-left)',
             paddingBottom: 'env(safe-area-inset-bottom)',
@@ -101,26 +127,46 @@ export default function SideNav({ links, pathname, isAuthenticated, onOpen }: Si
               </section>
             )}
 
-            <ul className="space-y-1">
-              {links.map(({ href, label, icon }) => {
-                const active = pathname === href;
-                return (
-                  <li key={href}>
-                    <Link
-                      href={href}
-                      aria-current={active ? 'page' : undefined}
-                      onClick={closeDrawer}
-                      className={'flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 ' +
-                        (active ? 'bg-green-100 text-green-900' : 'text-gray-700 hover:bg-green-50 hover:text-green-800')}
-                    >
-                      <i className={(active ? 'ph-fill ' : 'ph ') + icon + ' text-lg'} aria-hidden="true" />
-                      {label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="space-y-1">
+              {isAuthenticated && (
+                <Link
+                  href="/bookings"
+                  aria-current={bookingsActive ? 'page' : undefined}
+                  onClick={closeDrawer}
+                  className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 aria-[current=page]:bg-green-100 aria-[current=page]:text-green-900"
+                >
+                  <CalendarDays size={19} aria-hidden="true" />
+                  <span className="flex-1">Bookings</span>
+                  <BookingRequestBadge count={pendingCount} />
+                </Link>
+              )}
+              <Link
+                href="/chat"
+                aria-current={messagesActive ? 'page' : undefined}
+                onClick={closeDrawer}
+                className={'flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 ' +
+                  (messagesActive ? 'bg-green-100 text-green-900' : 'text-gray-700 hover:bg-green-50 hover:text-green-800')}
+              >
+                <MessagesSquare size={19} aria-hidden="true" />
+                Messages
+              </Link>
+            </div>
           </nav>
+
+          {isAuthenticated && (
+            <footer className="mt-auto border-t border-gray-100 p-4">
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={isSigningOut}
+                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-red-700 hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-700 disabled:opacity-60"
+              >
+                <LogOut size={19} aria-hidden="true" />
+                {isSigningOut ? 'Signing out?' : 'Sign out'}
+              </button>
+              {signOutError && <p role="alert" className="px-3 pt-2 text-xs text-red-700">{signOutError}</p>}
+            </footer>
+          )}
         </div>
       </dialog>
     </>

@@ -2,12 +2,6 @@ export const dynamic = 'force-dynamic';
 import sql from "@/app/api/utils/sql";
 import { NextResponse } from "next/server";
 
-function isAdminRole(row: any) {
-  const role = String(row?.role || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const displayName = String(row?.role_display_name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  return role === 'admin' || role === 'superadmin' || displayName === 'admin' || displayName === 'superadmin' || Number(row?.role_id) === 5;
-}
-
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -179,7 +173,6 @@ export async function GET(request: Request) {
     // ── Follow status ────────────────────────────────────────────────────────
     let followStatus: 'none' | 'pending' | 'accepted' = 'none';
     let isFollowing = false;
-    let isAdminViewer = false;
     if (currentUserId && currentUserId !== farmerId) {
       try {
         const fc = await sql`
@@ -191,23 +184,7 @@ export async function GET(request: Request) {
         isFollowing = followStatus === 'accepted';
       } catch (e) { console.error("follow check:", e); }
     }
-    if (currentUserId) {
-      try {
-        const viewerRows = await sql`
-          SELECT COALESCE(NULLIF(u.role, ''), r.name, '') AS role, r.display_name AS role_display_name, u.role_id
-          FROM "user" u
-          LEFT JOIN roles r ON u.role_id = r.id
-          WHERE u.id = ${currentUserId}
-          LIMIT 1
-        `;
-        isAdminViewer = isAdminRole(viewerRows?.[0]);
-      } catch (e) { console.error("viewer role check:", e); }
-    }
-
-    const canCall = Boolean(
-      farmer.phone &&
-      (isAdminViewer || (farmer.calling_enabled && (currentUserId === farmerId || followStatus === 'accepted')))
-    );
+    const canCall = Boolean(farmer.phone && farmer.calling_enabled);
 
     // ── Reverse geocode fallback ─────────────────────────────────────────────
     let locationText = farmer.location || "";

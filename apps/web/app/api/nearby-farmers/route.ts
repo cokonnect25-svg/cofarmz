@@ -2,12 +2,6 @@ export const dynamic = 'force-dynamic';
 import sql from "@/app/api/utils/sql";
 import { NextRequest, NextResponse } from "next/server";
 
-function isAdminRole(row: any) {
-  const role = String(row?.role || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const displayName = String(row?.role_display_name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  return role === 'admin' || role === 'superadmin' || displayName === 'admin' || displayName === 'superadmin' || Number(row?.role_id) === 5;
-}
-
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
@@ -55,22 +49,6 @@ const targetRole =
   searchType === "farmers"  ? "farmer"   :
   searchType === "supplier" ? "supplier" :
   searchType === "fpo"      ? "fpo"      : "buyer";
-
-    let isAdminViewer = false;
-    if (currentUserId) {
-      try {
-        const viewerRows = await sql`
-          SELECT COALESCE(NULLIF(u.role, ''), r.name, '') AS role, r.display_name AS role_display_name, u.role_id
-          FROM "user" u
-          LEFT JOIN roles r ON u.role_id = r.id
-          WHERE u.id = ${currentUserId}
-          LIMIT 1
-        `;
-        isAdminViewer = isAdminRole(viewerRows?.[0]);
-      } catch (e) {
-        console.error('nearby farmers viewer role check:', e);
-      }
-    }
 
     // ── fetch users by role ─────────────────────────────────────────────────
     const users = await sql`
@@ -389,10 +367,7 @@ const targetRole =
           ? allUserCrops.filter((c: any) => c.is_crop_waste)
           : allUserCrops;
         const followStatus = user.id === currentUserId ? 'accepted' : viewerFollowMap.get(user.id) || 'none';
-        const canCall = Boolean(
-          user.phone &&
-          (isAdminViewer || (user.calling_enabled && followStatus === 'accepted'))
-        );
+        const canCall = Boolean(user.phone && user.calling_enabled);
 
         return {
           ...user,

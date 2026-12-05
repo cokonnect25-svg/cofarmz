@@ -380,12 +380,8 @@ function MachineryDetailsContent() {
     ? 'Owner profile is still loading. Please try again.'
     : !ownerHasPhone
     ? 'Phone number is not available.'
-    : !ownerProfile.calling_enabled
+    : ownerProfile.calling_enabled === false
     ? 'This owner has disabled calls.'
-    : ownerProfile?.followStatus === 'pending'
-    ? 'Your follow request must be accepted before you can call.'
-    : !ownerProfile?.isFollowing && user?.id !== ownerId
-    ? 'Follow this owner and wait for acceptance before calling.'
     : 'Phone number not available for this equipment.';
 
   const totalDays = calculateDays(startDate, endDate);
@@ -1630,7 +1626,7 @@ onClick={() => {
                 <button
                   onClick={() => {
                     setShowBookingSuccess(false);
-                    router.push('/my-reservations');
+                    router.push('/bookings?tab=mine');
                   }}
                   className="flex-1 bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl font-semibold text-sm transition"
                 >

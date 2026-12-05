@@ -13,7 +13,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
-import { MapPin, ChevronUp, LogOut, X, Phone, MessageCircle, MapPinIcon, Heart, Send, Trash2, Star, Share2 } from 'lucide-react';
+import { MapPin, ChevronUp, LogOut, X, MessageCircle, MapPinIcon, Heart, Send, Trash2, Star, Share2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import InAppCall from '@/app/components/InAppCall';
 import { getApiUrl } from '@/lib/api';
@@ -172,31 +172,6 @@ interface FavoriteEquipment {
   image_url: string;
   location: string;
   owner_id: string;
-}
-
-interface Reservation {
-  id: number;
-  machinery_name: string;
-  machinery_id: string;
-  start_date: string;
-  end_date: string;
-  total_days: number;
-  daily_rate: number | string;
-  total_price: number | string;
-  status: string;
-  image_url?: string;
-  renter_name?: string;
-  renter_email?: string;
-  renter_image?: string;
-  user_id?: string;
-  owner_id?: string;
-  owner_name?: string;
-  owner_email?: string;
-  owner_image?: string;
-  owner_phone?: string;
-  owner_location?: string;
-  renter_phone?: string;
-  machinery_location?: string;
 }
 
 function getRealThumbnail(url?: string | null) {
@@ -482,15 +457,11 @@ function ProfileContent() {
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
   const [showMapPicker, setShowMapPicker] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState<{ lat: number; lng: number; name: string } | null>(null);
-  const [activeTab, setActiveTab] = useState<'bookings' | 'rentals' | 'favourites' | 'reels'>('bookings');
+  const [activeTab, setActiveTab] = useState<'favourites' | 'reels'>('favourites');
   const [myReels, setMyReels] = useState<any[]>([]);
   const [loadingReels, setLoadingReels] = useState(false);
-  const [bookings, setBookings] = useState<Reservation[]>([]);
-  const [cancelDialog, setCancelDialog] = useState<{ booking: any; refundAmt: number; pct: number } | null>(null);
-  const [cancelling, setCancelling] = useState(false);
   const [matchingResults, setMatchingResults] = useState<any[]>([]);
   const [loadingMatches, setLoadingMatches] = useState(false);
-  const [processingId, setProcessingId] = useState<number | null>(null);
   const [pendingFollowRequests, setPendingFollowRequests] = useState<any[]>([]);
 const [showFollowRequests, setShowFollowRequests] = useState(false);
 const [processingFollow, setProcessingFollow] = useState<string | null>(null);
@@ -505,84 +476,6 @@ const [processingFollow, setProcessingFollow] = useState<string | null>(null);
     today.getTime() - today.getTimezoneOffset() * 60000
   ).toISOString().split('T')[0];
 
-  const handleAcceptBooking = async (id: number) => {
-    setProcessingId(id);
-    try {
-      const response = await fetch(getApiUrl(`/api/reservations`), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, status: 'accepted' }),
-      });
-      if (response.ok) {
-        setRentals(prev => prev.map(req => req.id === id ? { ...req, status: 'accepted' } : req));
-        alert('Booking confirmed!');
-      } else {
-        alert('Failed to accept booking. Please try again.');
-      }
-    } catch (error) {
-      console.error('Error accepting booking:', error);
-      alert('Error processing your request.');
-    } finally {
-      setProcessingId(null);
-    }
-  };
-
-  const handleRejectBooking = async (id: number) => {
-    if (!confirm('Are you sure you want to decline this booking request?')) return;
-    setProcessingId(id);
-    try {
-      const response = await fetch(getApiUrl(`/api/reservations`), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, status: 'rejected' }),
-      });
-      if (response.ok) {
-        setRentals(prev => prev.map(req => req.id === id ? { ...req, status: 'rejected' } : req));
-        alert('Booking declined.');
-      } else {
-        alert('Failed to decline booking. Please try again.');
-      }
-    } catch (error) {
-      console.error('Error rejecting booking:', error);
-      alert('Error processing your request.');
-    } finally {
-      setProcessingId(null);
-    }
-  };
-
-  const getRefundInfo = (startDate: string, totalPrice: number) => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const start = new Date(startDate);
-    start.setHours(0, 0, 0, 0);
-    const days = Math.floor((start.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-    if (days >= 7) return { pct: 100, label: '100% refund' };
-    if (days >= 3) return { pct: 50, label: '50% refund' };
-    if (days >= 1) return { pct: 25, label: '25% refund' };
-    return { pct: 0, label: 'No refund' };
-  };
-
-  const handleCancelBooking = async () => {
-    if (!cancelDialog) return;
-    setCancelling(true);
-    try {
-      await fetch(getApiUrl(`/api/reservations/${cancelDialog.booking.id}`), {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'cancelled' }),
-      });
-      setBookings(prev => prev.map(b => b.id === cancelDialog.booking.id ? { ...b, status: 'cancelled' } : b));
-      setCancelDialog(null);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setCancelling(false);
-    }
-  };
-
-  const [rentals, setRentals] = useState<Reservation[]>([]);
-  const [loadingBookings, setLoadingBookings] = useState(false);
-  const [loadingRentals, setLoadingRentals] = useState(false);
   const [selectedReel, setSelectedReel] = useState<any | null>(null);
   const [selectedCrop, setSelectedCrop] = useState<FarmerCrop | null>(null);
   const [editForm, setEditForm] = useState({
@@ -611,7 +504,6 @@ const [processingFollow, setProcessingFollow] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(0);
   const videoRefsMap = useRef<{ [key: string]: HTMLVideoElement | null }>({});
-  const [userReviews, setUserReviews] = useState<{ [key: number]: any }>({});
   const [userRole, setUserRole] = useState<'farmer' | 'buyer' | 'supplier' | 'fpo'>('buyer');
   const marketPriceScope = user?.id && userRole === 'farmer' && expandedSection === 'crops' &&
     farmerCrops.some(crop => !crop.is_crop_waste && crop.crop_type !== 'buy')
@@ -674,8 +566,6 @@ const [processingFollow, setProcessingFollow] = useState<string | null>(null);
         if (crops && crops.length > 0) fetchMatches(crops);
         await fetchUserEquipment();
         await fetchFavoriteEquipment();
-        await fetchBookings();
-        await fetchRentals();
         const roleRequestResponse = await fetch(getApiUrl(`/api/role-change-requests?userId=${encodeURIComponent(user.id)}`));
         if (roleRequestResponse.ok) {
           const roleRequestData = await roleRequestResponse.json();
@@ -887,82 +777,6 @@ const fetchFollowersCounts = async () => {
       }
     } catch (error) { console.error('Error deleting reel:', error); alert('Error deleting reel'); }
     finally { setDeletingReelId(null); }
-  };
-
-  const fetchBookings = async () => {
-    if (!user?.id) return;
-    setLoadingBookings(true);
-    try {
-      const response = await fetch(getApiUrl(`/api/reservations?user_id=${user.id}`));
-      if (!response.ok) throw new Error('Failed to fetch bookings');
-      const data = await response.json();
-      const bookingsWithDetails = await Promise.all(
-        data.map(async (reservation: Reservation) => {
-          let booking = { ...reservation };
-          if (reservation.machinery_id) {
-            try {
-              const machineRes = await fetch(getApiUrl(`/api/machinery/${reservation.machinery_id}`));
-              if (machineRes.ok) {
-                const machineData = await machineRes.json();
-                booking = { ...booking, image_url: machineData.image_url, machinery_location: machineData.location, owner_phone: machineData.contact_phone };
-                if (machineData.owner_id) {
-                  try {
-                    const ownerRes = await fetch(getApiUrl(`/api/farmers/profile?userId=${machineData.owner_id}`));
-                    if (ownerRes.ok) {
-                      const ownerData = await ownerRes.json();
-                      booking = { ...booking, owner_id: ownerData.id, owner_name: ownerData.name, owner_email: ownerData.email, owner_image: ownerData.image, owner_location: ownerData.location };
-                    }
-                  } catch (err) { console.error('Failed to fetch owner details:', err); }
-                }
-              }
-            } catch (err) { console.error('Failed to fetch machinery details:', err); }
-          }
-          return booking;
-        })
-      );
-      setBookings(Array.isArray(bookingsWithDetails) ? bookingsWithDetails : []);
-      await fetchUserReviews();
-    } catch (error) { console.error('Failed to fetch bookings:', error); setBookings([]); }
-    finally { setLoadingBookings(false); }
-  };
-
-  const fetchUserReviews = async () => {
-    if (!user?.id) return;
-    try {
-      const response = await fetch(getApiUrl(`/api/reviews?user_id=${user.id}`));
-      if (response.ok) {
-        const reviews = await response.json();
-        const reviewMap: { [key: number]: any } = {};
-        reviews.forEach((review: any) => { reviewMap[review.reservation_id] = review; });
-        setUserReviews(reviewMap);
-      }
-    } catch (error) { console.error('Failed to fetch reviews:', error); }
-  };
-
-  const fetchRentals = async () => {
-    if (!user?.id) return;
-    setLoadingRentals(true);
-    try {
-      const response = await fetch(getApiUrl(`/api/reservations?owner_id=${user.id}`));
-      if (!response.ok) throw new Error('Failed to fetch rentals');
-      const data = await response.json();
-      const rentalsWithImages = await Promise.all(
-        data.map(async (reservation: Reservation) => {
-          if (reservation.machinery_id) {
-            try {
-              const machineRes = await fetch(getApiUrl(`/api/machinery/${reservation.machinery_id}`));
-              if (machineRes.ok) {
-                const machineData = await machineRes.json();
-                return { ...reservation, image_url: machineData.image_url };
-              }
-            } catch (err) { console.error('Failed to fetch machinery image:', err); }
-          }
-          return reservation;
-        })
-      );
-      setRentals(Array.isArray(rentalsWithImages) ? rentalsWithImages : []);
-    } catch (error) { console.error('Failed to fetch rentals:', error); setRentals([]); }
-    finally { setLoadingRentals(false); }
   };
 
   const fetchFollowers = async () => {
@@ -1565,11 +1379,11 @@ const fetchFollowersCounts = async () => {
                 <i className={`ph-bold ${profileData?.calling_enabled === false ? 'ph-phone-slash' : 'ph-phone-call'} text-lg`}></i>
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-bold text-gray-900 break-words">Calls from followers</p>
+                <p className="text-sm font-bold text-gray-900 break-words">Profile calls</p>
                 <p className="text-xs text-gray-500 break-words">
                   {profileData?.calling_enabled === false
-                    ? 'Disabled. Followers cannot call you.'
-                    : 'Enabled for accepted followers.'}
+                    ? 'Profile calls are off.'
+                    : 'Anyone can call you from CoFarmz.'}
                 </p>
               </div>
             </div>
@@ -1785,10 +1599,10 @@ const fetchFollowersCounts = async () => {
         {/* Tab Navigation */}
         <div className="bg-white border-b">
         <div className="flex">
-          {(['bookings', 'rentals', 'favourites', 'reels'] as const).map(tab => (
-            <button key={tab} onClick={() => { setActiveTab(tab); if (tab === 'bookings') fetchBookings(); else if (tab === 'rentals') fetchRentals(); else if (tab === 'favourites') fetchFavoriteEquipment(); else if (tab === 'reels') fetchMyReels(); }}
+          {(['favourites', 'reels'] as const).map(tab => (
+            <button key={tab} onClick={() => { setActiveTab(tab); if (tab === 'favourites') fetchFavoriteEquipment(); else if (tab === 'reels') fetchMyReels(); }}
               className={`flex-1 py-3 text-sm font-semibold border-b-2 transition capitalize ${activeTab === tab ? 'border-green-600 text-green-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
-              {tab === 'bookings' ? 'My Bookings' : tab === 'rentals' ? 'Booking Requests' : tab === 'favourites' ? 'Favourites' : 'My Tales'}
+              {tab === 'favourites' ? 'Favourites' : 'My Tales'}
             </button>
           ))}
         </div>
@@ -1796,110 +1610,6 @@ const fetchFollowersCounts = async () => {
 
       {/* Tab Content — unchanged from your current version, omitted for brevity */}
       <div className="px-4 py-4 min-h-[300px]">
-        {activeTab === 'bookings' && (
-          <div>
-            {loadingBookings ? (<div className="flex justify-center py-12"><div className="w-10 h-10 rounded-full border-4 border-green-600 border-t-transparent animate-spin"></div></div>)
-              : bookings.length === 0 ? (<div className="text-center py-12"><p className="text-gray-500 text-sm">No bookings yet</p></div>)
-              : (<div className="space-y-4">{bookings.map(booking => (
-                <div key={booking.id} className="bg-white border rounded-lg p-4 shadow-sm">
-                  <div className="flex gap-3">
-                    <img src={booking.image_url || 'https://via.placeholder.com/80'} alt={booking.machinery_name} className="w-20 h-20 rounded-lg object-cover cursor-pointer" onClick={() => router.push(`/machinery-details?id=${booking.machinery_id}`)} />
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-gray-900 cursor-pointer hover:text-green-700 transition-colors" onClick={() => router.push(`/machinery-details?id=${booking.machinery_id}`)}>{booking.machinery_name}</h3>
-                      {booking.owner_id && (<div className="flex items-center gap-1.5 mt-1.5 cursor-pointer group" onClick={() => router.push(`/farmer-profile?id=${booking.owner_id}`)}>
-                        <UserAvatar image={booking.owner_image} name={booking.owner_name || 'O'} size={20} />
-                        <span className="text-xs text-gray-600 group-hover:text-green-700 transition font-medium">{booking.owner_name || 'Owner'}</span>
-                        <i className="ph ph-arrow-right text-gray-400 text-[10px]"></i>
-                      </div>)}
-                      <p className="text-xs text-gray-600 mt-1">{new Date(booking.start_date).toLocaleDateString()} - {new Date(booking.end_date).toLocaleDateString()}</p>
-                      <p className="text-xs text-gray-600">{booking.total_days} days</p>
-                      <p className="font-bold text-green-600 mt-1">₹{booking.total_price}</p>
-                      <div className="flex items-center gap-2 mt-2 flex-wrap">
-                        <span className={`text-xs px-2 py-1 rounded-full font-semibold ${booking.status === 'accepted' ? 'bg-green-100 text-green-700' : booking.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : booking.status === 'completed' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}`}>{booking.status}</span>
-                        {booking.owner_phone && (<button onClick={(e) => { e.stopPropagation(); window.location.href = `tel:${normalizePhoneNumber(booking.owner_phone)}`; }} className="flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-green-50 text-green-700 border border-green-200 font-semibold hover:bg-green-100 transition"><Phone className="w-3 h-3" />Call</button>)}
-                        {(booking.status === 'pending' || booking.status === 'accepted') && (() => {
-                          const totalPrice = Number(booking.total_price);
-                          const { pct } = getRefundInfo(booking.start_date, totalPrice);
-                          const refundAmt = Math.round((totalPrice * pct) / 100);
-                          return (<button onClick={() => setCancelDialog({ booking, refundAmt, pct })} className="text-xs px-2 py-1 rounded-full bg-red-50 text-red-600 border border-red-200 font-semibold hover:bg-red-100 transition">Cancel</button>);
-                        })()}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}</div>)}
-          </div>
-        )}
-
-        {cancelDialog && (
-          <div className="app-dialog-overlay fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
-            <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
-              <h3 className="text-lg font-black text-gray-900 mb-1">Cancel Booking?</h3>
-              <p className="text-sm text-gray-500 mb-4">{cancelDialog.booking.machinery_name}</p>
-              <div className={`rounded-xl p-4 mb-5 ${cancelDialog.pct === 100 ? 'bg-green-50 border border-green-200' : cancelDialog.pct === 0 ? 'bg-red-50 border border-red-200' : 'bg-yellow-50 border border-yellow-200'}`}>
-                <p className="text-xs font-semibold text-gray-600 mb-1">Refund based on cancellation policy</p>
-                <p className="text-2xl font-black text-gray-900">₹{cancelDialog.refundAmt.toLocaleString()}</p>
-                <p className={`text-xs font-bold mt-1 ${cancelDialog.pct === 100 ? 'text-green-700' : cancelDialog.pct === 0 ? 'text-red-600' : 'text-yellow-700'}`}>{cancelDialog.pct}% of ₹{Number(cancelDialog.booking.total_price).toLocaleString()} total</p>
-              </div>
-              <div className="text-xs text-gray-400 mb-5 space-y-1">
-                <p>• 7+ days before: 100% refund</p><p>• 3–6 days before: 50% refund</p><p>• 1–2 days before: 25% refund</p><p>• Same day: No refund</p>
-              </div>
-              <div className="flex gap-3">
-                <button onClick={() => setCancelDialog(null)} className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition">Keep Booking</button>
-                <button onClick={handleCancelBooking} disabled={cancelling} className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition disabled:opacity-50">{cancelling ? 'Cancelling...' : 'Yes, Cancel'}</button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'rentals' && (
-          <div>
-            {loadingRentals ? (<div className="flex justify-center py-12"><div className="w-10 h-10 rounded-full border-4 border-green-600 border-t-transparent animate-spin"></div></div>)
-              : rentals.length === 0 ? (<div className="text-center py-12"><p className="text-gray-500 text-sm">No booking requests yet. Add machinery to receive bookings.</p></div>)
-              : (<div className="space-y-4">{rentals.map(rental => (
-                <div key={rental.id} className={`bg-white border rounded-2xl overflow-hidden shadow-sm transition-all ${rental.status === 'pending' ? 'border-yellow-200 ring-1 ring-yellow-50' : 'border-gray-100'}`}>
-                  <div className="p-4">
-                    <div className="flex gap-4">
-                      <div className="relative">
-                        <img src={rental.image_url || 'https://via.placeholder.com/100'} alt={rental.machinery_name} className="w-24 h-24 rounded-xl object-cover shadow-sm" />
-                        <div className={`absolute -top-2 -right-2 px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-tight shadow-md ${rental.status === 'accepted' ? 'bg-green-600 text-white' : rental.status === 'pending' ? 'bg-amber-500 text-white' : rental.status === 'completed' ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'}`}>{rental.status}</div>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-bold text-gray-900 text-lg truncate">{rental.machinery_name}</h3>
-                        <div className="mt-2 border-y border-gray-50 py-2">
-                          <div className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 rounded-lg px-1 transition" onClick={() => rental.user_id && router.push(`/farmer-profile?id=${rental.user_id}`)}>
-                            <UserAvatar image={rental.renter_image} name={rental.renter_name || 'U'} size={24} />
-                            <p className="text-xs font-bold text-gray-700 truncate flex-1">{rental.renter_name || 'Anonymous Renter'}</p>
-                            <i className="ph ph-arrow-right text-gray-400 text-xs"></i>
-                          </div>
-                          {rental.renter_phone && (<a href={`tel:${normalizePhoneNumber(rental.renter_phone)}`} onClick={e => e.stopPropagation()} className="ml-auto"><div className="w-7 h-7 rounded-full bg-green-600 flex items-center justify-center"><i className="ph-bold ph-phone text-white text-xs"></i></div></a>)}
-                        </div>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 mt-3">
-                          <div><p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Duration</p><p className="text-xs font-bold text-gray-800">{rental.total_days} nights</p></div>
-                          <div><p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Earnings</p><p className="text-xs font-black text-green-700">₹{rental.total_price}</p></div>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="mt-4 pt-3 flex items-center justify-between border-t border-gray-50">
-                      <div className="flex items-center gap-2">
-                        <i className="ph ph-calendar text-gray-400"></i>
-                        <span className="text-xs font-bold text-gray-600">{new Date(rental.start_date).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })} - {new Date(rental.end_date).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}</span>
-                      </div>
-                    </div>
-                    {rental.status === 'pending' && (
-                      <div className="mt-4 flex gap-3">
-                        <button onClick={() => handleRejectBooking(rental.id)} disabled={processingId === rental.id} className="flex-1 py-3 rounded-xl border-2 border-gray-100 text-sm font-bold text-gray-600 hover:bg-gray-50 active:scale-95 transition-all disabled:opacity-50">Decline</button>
-                        <button onClick={() => handleAcceptBooking(rental.id)} disabled={processingId === rental.id} className="flex-[2] py-3 rounded-xl bg-green-600 text-white text-sm font-black shadow-lg hover:bg-green-700 active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2">
-                          {processingId === rental.id ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> : <><i className="ph ph-check-circle text-lg"></i>Confirm Booking</>}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}</div>)}
-          </div>
-        )}
-
         {activeTab === 'favourites' && (
           <div>
             {loadingFavorites ? (<div className="flex justify-center py-12"><div className="w-8 h-8 rounded-full border-4 border-green-600 border-t-transparent animate-spin"></div></div>)
@@ -2341,8 +2051,8 @@ const fetchFollowersCounts = async () => {
               </div>
               <label className="flex w-full min-w-0 items-center justify-between gap-3 overflow-hidden rounded-xl border border-green-100 bg-green-50/70 p-4 cursor-pointer">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-gray-900 break-words">Enable calls from followers</p>
-                  <p className="text-xs text-gray-500 mt-0.5 break-words">Only accepted followers can call when this is on.</p>
+                  <p className="text-sm font-semibold text-gray-900 break-words">Enable profile calls</p>
+                  <p className="text-xs text-gray-500 mt-0.5 break-words">Anyone can call you from CoFarmz when this is on.</p>
                 </div>
                 <input
                   type="checkbox"

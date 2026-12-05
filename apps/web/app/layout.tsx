@@ -20,6 +20,7 @@ import { authClient } from "@/lib/auth-client";
 import { useAuth } from "@/hooks/useAuth";
 import { usePathname } from "next/navigation";
 import AdSplash from "./components/AdSplash";
+import { BookingRequestsProvider } from '@/hooks/useBookingRequests';
 import { useHeartbeat } from '@/hooks/useHeartbeat';
 import { getApiUrl } from "@/lib/api";
 import { getInAppPathFromSharedUrl } from "@/lib/deep-link";
@@ -28,7 +29,7 @@ const TOP_NAV_H = 64;
 const BOTTOM_NAV_H = 60;
 
 function LayoutContent({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const pathname = usePathname();
   const [showSplash, setShowSplash] = useState(false);
 
@@ -98,30 +99,31 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex flex-col min-h-[100dvh]">
-      {/* Phosphor icons - lazy loaded */}
-      <Script
-        src="https://unpkg.com/@phosphor-icons/web"
-        strategy="lazyOnload"
-      />
+      <BookingRequestsProvider userId={isAuthenticated ? user?.id : undefined}>
+        {/* Phosphor icons - lazy loaded */}
+        <Script
+          src="https://unpkg.com/@phosphor-icons/web"
+          strategy="lazyOnload"
+        />
 
-      {showSplash && <AdSplash onDone={() => setShowSplash(false)} />}
-      {!isFullscreenRoute && <TopNav />}
+        {showSplash && <AdSplash onDone={() => setShowSplash(false)} />}
+        {!isFullscreenRoute && <TopNav />}
 
-      <main
-        className="flex-1 w-full"
-        style={{
-          paddingTop: isFullscreenRoute
-            ? 0
-            : `calc(${TOP_NAV_H}px + env(safe-area-inset-top))`,
-          paddingBottom: isFullscreenRoute
-            ? 0
-            : showBottomNav
-              ? `calc(${BOTTOM_NAV_H}px + env(safe-area-inset-bottom))`
-              : `env(safe-area-inset-bottom)`,
-        }}
-      >
-        {showBottomNav && (
-          <style>{`
+        <main
+          className="flex-1 w-full"
+          style={{
+            paddingTop: isFullscreenRoute
+              ? 0
+              : `calc(${TOP_NAV_H}px + env(safe-area-inset-top))`,
+            paddingBottom: isFullscreenRoute
+              ? 0
+              : showBottomNav
+                ? `calc(${BOTTOM_NAV_H}px + env(safe-area-inset-bottom))`
+                : `env(safe-area-inset-bottom)`,
+          }}
+        >
+          {showBottomNav && (
+            <style>{`
             .min-min-h-[100dvh] {
               min-height: calc(
                 100dvh
@@ -141,19 +143,20 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
               ) !important;
             }
           `}</style>
-        )}
+          )}
 
-        {children}
-      </main>
+          {children}
+        </main>
 
-      {showBottomNav && <BottomNav />}
-      {!showBottomNav && !isFullscreenRoute && <Footer />}
+        {showBottomNav && <BottomNav />}
+        {!showBottomNav && !isFullscreenRoute && <Footer />}
 
-      <PhoneVerificationGate user={user} pathname={pathname} />
-      <MandatoryUpdateGate />
-      <NativePushNotifications userId={user?.id} />
-      <WhatsAppReturn userId={user?.id} />
-      <LocationPermissionPopup />
+        <PhoneVerificationGate user={user} pathname={pathname} />
+        <MandatoryUpdateGate />
+        <NativePushNotifications userId={user?.id} />
+        <WhatsAppReturn userId={user?.id} />
+        <LocationPermissionPopup />
+      </BookingRequestsProvider>
     </div>
   );
 }

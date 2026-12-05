@@ -10,7 +10,7 @@ export default function PrivacyPage() {
     },
     {
       title: "3. Messages, Calls, Followers, and Notifications",
-      body: "We process messages, conversation details, media shared in messages, read status, follower requests, follower status, calling preferences, call-contact actions, and notification tokens so users can communicate, receive booking updates, manage follower requests, and control who can contact them. Calling can be enabled or disabled from your profile. When calling is enabled, only accepted followers can call you unless another feature requires a booking-related contact."
+      body: "We process messages, conversation details, media shared in messages, read status, follower requests, follower status, calling preferences, call-contact actions, and notification tokens so users can communicate, receive booking updates, manage follower requests, and control who can contact them. Calling can be enabled or disabled from your profile. When profile calling is enabled, people can call you through CoFarmz without following you. Booking features may provide contact details to the people involved in a booking."
     },
     {
       title: "4. Location Information",

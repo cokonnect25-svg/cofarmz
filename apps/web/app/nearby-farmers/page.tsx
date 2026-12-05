@@ -1443,7 +1443,7 @@ onClick={e => {
                           trackNearbyCall(farmer);
                           window.location.href = `tel:${normalizePhoneNumber(farmer.phone)}`;
                         } else {
-                          alert(farmer.has_phone === false ? 'Phone number is not available.' : farmer.calling_enabled === false ? 'Calls are off.' : farmer.followStatus === 'pending' ? 'Waiting for approval.' : 'Follow to call.');
+                          alert(farmer.calling_enabled === false ? 'Calls are off.' : 'Phone number is not available.');
                         }
                       }}
                         className={`flex-1 py-3 rounded-xl font-bold text-sm active:scale-[0.98] transition-transform flex items-center justify-center gap-2 ${farmer.can_call ? 'bg-green-50 text-green-700 hover:bg-green-100' : 'bg-gray-50 text-gray-400 border border-gray-100'}`}>

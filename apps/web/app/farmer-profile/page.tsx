@@ -699,14 +699,8 @@ if (Capacitor.isNativePlatform()) {
   const hasFollowers = followers.length > 0;
   const hasFollowing = following.length > 0;
   const hasReels = reels.length > 0;
-  const callUnavailableMessage = profile.has_phone === false
-    ? 'Phone number is not available.'
-    : !profile.calling_enabled
+  const callUnavailableMessage = profile.calling_enabled === false
     ? 'Calls are off.'
-    : followStatus === 'pending'
-    ? 'Waiting for approval.'
-    : !isFollowing
-    ? 'Follow to call.'
     : 'Phone number is not available.';
 
   return (

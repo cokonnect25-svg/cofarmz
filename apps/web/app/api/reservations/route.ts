@@ -74,9 +74,11 @@ export async function GET(request: NextRequest) {
                u.name        AS renter_name, 
                u.email       AS renter_email, 
                u.image       AS renter_image,
-               r.renter_phone                   -- always carry the phone the renter entered at booking
+               r.renter_phone,
+               m.image_url AS image_url
         FROM reservations r
         LEFT JOIN "user" u ON r.user_id = u.id
+        LEFT JOIN machinery m ON m.id::text = r.machinery_id::text
         WHERE r.owner_id = ${ownerId} 
         ORDER BY r.created_at DESC
       `;

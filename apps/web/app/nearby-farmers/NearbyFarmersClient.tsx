@@ -438,13 +438,7 @@ export default function NearbyFarmersClient() {
                       window.location.href = `tel:${normalizePhoneNumber(farmer.phone)}`;
                     } else {
                       alert(
-                        farmer.has_phone === false
-                          ? 'Phone number is not available.'
-                          : farmer.calling_enabled === false
-                          ? 'Calls are off.'
-                          : farmer.followStatus === 'pending'
-                          ? 'Waiting for approval.'
-                          : 'Follow to call.'
+                        farmer.calling_enabled === false ? 'Calls are off.' : 'Phone number is not available.'
                       );
                     }
                   }}
