@@ -8,6 +8,7 @@ import { getApiUrl } from '@/lib/api';
 import { fpoFetch as authenticatedFetch } from '@/lib/fpo-fetch';
 import { Bell } from 'lucide-react';
 import UserAvatar from '@/app/components/UserAvatar';
+import SideNav from '@/app/components/SideNav';
 import GooglePlayBadge from '@/app/components/GooglePlayBadge';
 
 
@@ -61,14 +62,12 @@ export default function TopNav() {
 
   const [selectedLang, setSelectedLang] = useState('en');
   const [showNotifPanel, setShowNotifPanel] = useState(false);
-  const [showPlusMenu, setShowPlusMenu] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [profileImage, setProfileImage] = useState<string | null>(null);
 
   const notifRef = useRef<HTMLDivElement>(null);
-  const plusRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
   // Add this state near the other notification states
 const [showAllNotifications, setShowAllNotifications] = useState(false);
@@ -160,9 +159,6 @@ const [pendingCount, setPendingCount] = useState(0);
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
         setShowNotifPanel(false);
       }
-      if (plusRef.current && !plusRef.current.contains(e.target as Node)) {
-        setShowPlusMenu(false);
-      }
       if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
         setShowProfileMenu(false);
       }
@@ -175,7 +171,6 @@ const [pendingCount, setPendingCount] = useState(0);
 const handleOpenNotifPanel = () => {
   const opening = !showNotifPanel;
   setShowNotifPanel(opening);
-  setShowPlusMenu(false);
 
   if (!opening) {
     setShowAllNotifications(false); // ✅ reset when closing
@@ -210,6 +205,16 @@ const handleOpenNotifPanel = () => {
       >
         <div className="app-bar-inner h-[64px] flex items-center gap-1.5 sm:gap-3 xl:gap-6 min-w-0">
 
+          <SideNav
+            links={navLinks}
+            pathname={pathname}
+            isAuthenticated={isAuthenticated}
+            onOpen={() => {
+              setShowNotifPanel(false);
+              setShowProfileMenu(false);
+            }}
+          />
+
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 min-w-0 flex-shrink-0" aria-label="CoFarmz home">
             <div className="w-9 h-9 rounded-full bg-green-50 border-2 border-green-200 p-0.5 flex-shrink-0">
@@ -219,7 +224,7 @@ const handleOpenNotifPanel = () => {
                 className="w-full h-full rounded-full object-cover"
               />
             </div>
-            <span className="hidden min-[390px]:block text-[16px] font-black text-gray-900 tracking-tight">CoFarmz</span>
+            <span className={`hidden text-[16px] font-black text-gray-900 tracking-tight ${isAuthenticated ? 'min-[400px]:block' : 'min-[480px]:block'}`}>CoFarmz</span>
           </Link>
 
           {/* Nav Links — desktop only, centered */}
@@ -285,15 +290,6 @@ const handleOpenNotifPanel = () => {
 
             {isAuthenticated ? (
               <>
-                {/* Desktop Post Reels button */}
-                <Link
-                  href="/my-reels?action=upload"
-                  className="hidden xl:flex items-center gap-1.5 bg-green-700 hover:bg-green-800 text-white px-4 py-2 rounded-xl text-[13px] font-bold transition-colors shadow-sm"
-                >
-                  <i className="ph-bold ph-video-camera text-sm" />
-                  Post Reels
-                </Link>
-
                 {/* Notification Bell */}
                 <div className="relative" ref={notifRef}>
 <button
@@ -439,7 +435,6 @@ const handleOpenNotifPanel = () => {
                 {/* Profile and About menu */}
                 <div className="relative" ref={profileRef}>
                 <button
-                  onClick={() => { setShowProfileMenu(value => !value); setShowNotifPanel(false); setShowPlusMenu(false); }}
                   className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-gray-50 transition-colors"
                   aria-expanded={showProfileMenu}
                   aria-label="Open profile menu"
@@ -470,96 +465,9 @@ const handleOpenNotifPanel = () => {
                 )}
                 </div>
 
-                {/* Mobile + Quick Actions button */}
-                <div className="md:hidden relative" ref={plusRef}>
-                  <button
-                    onClick={() => {
-                      setShowPlusMenu((v) => !v);
-                      setShowNotifPanel(false);
-                    }}
-                    className="flex items-center justify-center w-10 h-10 rounded-full bg-green-600 text-white shadow-md active:scale-90 transition-transform"
-                    title="Quick Actions"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="w-6 h-6"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2.5}
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                    </svg>
-                  </button>
-
-                  {/* Quick Actions Menu */}
-                  {showPlusMenu && (
-                    <div className="absolute right-0 top-12 w-56 bg-white rounded-2xl shadow-2xl border border-gray-100 z-[10000] overflow-hidden py-1">
-                      <button
-                        onClick={() => { setShowPlusMenu(false); router.push('/posts'); }}
-                        className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 active:bg-gray-100 transition-colors text-left"
-                      >
-                        <div className="w-9 h-9 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0">
-                          <i className="ph-bold ph-note-pencil text-amber-600 text-base" />
-                        </div>
-                        <div>
-                          <p className="text-[14px] font-bold text-gray-900">New Post</p>
-                          <p className="text-[11px] text-gray-400">Share an update with CoFarmz</p>
-                        </div>
-                      </button>
-
-                      <div className="mx-4 border-t border-gray-100" />
-
-                      <button
-                        onClick={() => { setShowPlusMenu(false); router.push('/my-reels?action=upload'); }}
-                        className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 active:bg-gray-100 transition-colors text-left"
-                      >
-                        <div className="w-9 h-9 rounded-xl bg-rose-100 flex items-center justify-center flex-shrink-0">
-                          <i className="ph-bold ph-video-camera text-rose-600 text-base" />
-                        </div>
-                        <div>
-                          <p className="text-[14px] font-bold text-gray-900">Upload Reel</p>
-                          <p className="text-[11px] text-gray-400">Share a farming video</p>
-                        </div>
-                      </button>
-
-                      <div className="mx-4 border-t border-gray-100" />
-
-                      <button
-                        onClick={() => { setShowPlusMenu(false); router.push('/rent-machinery'); }}
-                        className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 active:bg-gray-100 transition-colors text-left"
-                      >
-                        <div className="w-9 h-9 rounded-xl bg-blue-100 flex items-center justify-center flex-shrink-0">
-                          <i className="ph-bold ph-tractor text-blue-600 text-base" />
-                        </div>
-                        <div>
-                          <p className="text-[14px] font-bold text-gray-900">Add Equipment</p>
-                          <p className="text-[11px] text-gray-400">List your machinery for rent</p>
-                        </div>
-                      </button>
-
-                      <div className="mx-4 border-t border-gray-100" />
-
-                      <button
-                        onClick={() => { setShowPlusMenu(false); router.push('/user-profile?addCrop=true'); }}
-                        className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 active:bg-gray-100 transition-colors text-left"
-                      >
-                        <div className="w-9 h-9 rounded-xl bg-green-100 flex items-center justify-center flex-shrink-0">
-                          <i className="ph-bold ph-plant text-green-600 text-base" />
-                        </div>
-                        <div>
-                          <p className="text-[14px] font-bold text-gray-900">Add Crop</p>
-                          <p className="text-[11px] text-gray-400">Add your crop details</p>
-                        </div>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
                 {/* Mobile Messages button */}
                 <Link
                   href="/chat"
-                  onClick={() => setShowPlusMenu(false)}
                   className={`md:hidden flex items-center justify-center w-10 h-10 rounded-full transition-colors ${
                     pathname?.startsWith('/chat')
                       ? 'bg-amber-50 text-amber-600'
@@ -575,13 +483,13 @@ const handleOpenNotifPanel = () => {
               <div className="flex items-center gap-2">
                 <Link
                   href="/login"
-                  className="text-[13px] font-semibold text-gray-600 hover:text-gray-900 px-3 py-2 rounded-lg hover:bg-gray-50 transition"
+                  className="whitespace-nowrap px-2 py-2 text-[13px] font-semibold text-gray-600 hover:text-gray-900 rounded-lg hover:bg-gray-50 transition sm:px-3"
                 >
                   Sign In
                 </Link>
                 <Link
                   href="/signup"
-                  className="text-[13px] font-bold bg-green-700 hover:bg-green-800 text-white px-4 py-2 rounded-xl transition shadow-sm"
+                  className="whitespace-nowrap px-2.5 py-2 text-[13px] font-bold bg-green-700 hover:bg-green-800 text-white rounded-xl transition shadow-sm sm:px-4"
                 >
                   Get Started
                 </Link>
