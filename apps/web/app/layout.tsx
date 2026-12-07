@@ -14,6 +14,7 @@ import NativePushNotifications from "@/app/components/NativePushNotifications";
 import MandatoryUpdateGate from "@/app/components/MandatoryUpdateGate";
 import Script from "next/script";
 import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
@@ -77,8 +78,12 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
   const showBottomNav = !!user && !hideBottomNav;
 
   useEffect(() => {
-    const handleUrlOpen = async (event: any) => {
-      const url = event.url;
+    if (!Capacitor.isNativePlatform()) return;
+
+    let active = true;
+    let receivedUrl = false;
+    const handleUrlOpen = async ({ url }: { url: string }) => {
+      receivedUrl = true;
       if (url.includes('auth-callback')) {
         await Browser.close();
         setTimeout(async () => {
@@ -94,7 +99,14 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
       }
     };
     const listener = App.addListener('appUrlOpen', handleUrlOpen);
-    return () => { listener.then(l => l.remove()); };
+    void listener.then(async () => {
+      const launch = await App.getLaunchUrl();
+      if (active && !receivedUrl && launch) await handleUrlOpen(launch);
+    }).catch(() => {});
+    return () => {
+      active = false;
+      void listener.then(subscription => subscription.remove()).catch(() => {});
+    };
   }, []);
 
   return (

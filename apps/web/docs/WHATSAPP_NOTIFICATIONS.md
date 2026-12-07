@@ -29,7 +29,28 @@ The code defaults to the following template names. Each can be overridden by set
 
 Use approved templates with the production HTTPS origin on URL buttons. Dynamic URLs must have one trailing parameter. The sender submits a URL suffix such as `usr_204` or `posts?postId=81` for button index zero, separately from body parameters.
 
-For the direct-message button, use `https://cofarmz.com/open?path=%2Fmessages&ownerId={{1}}`. The app resolves this link to the conversation with the sender. The approved button must be a dynamic website URL.
+Give every template an HTTPS website button using the following URLs. Use a static website button when the URL has no placeholder. Android routes these links into the installed app when the domain association is verified.
+
+| Template suffix | Button URL | Sample dynamic value |
+| --- | --- | --- |
+| `direct_message_alert` | `https://cofarmz.com/open?path=%2Fmessages&ownerId={{1}}` | `usr_204` |
+| `booking_request` | `https://cofarmz.com/open?path=%2Fbooking-requests` | |
+| `booking_status` | `https://cofarmz.com/open?path=%2Fmy-reservations` | |
+| `role_change_decision` | `https://cofarmz.com/open?path=%2Fnotifications` | |
+| `follow_request` | `https://cofarmz.com/open?path=%2Fnotifications` | |
+| `followed_member_update` | `https://cofarmz.com/{{1}}` | `machinery-details?id=42` |
+| `crop_match` | `https://cofarmz.com/farmer-profile?id={{1}}` | `usr_204` |
+| `social_like`, `social_comment`, `social_mention` | `https://cofarmz.com/{{1}}` | `posts?postId=81` |
+| `social_reply` | `https://cofarmz.com/{{1}}` | `reels?reelId=42` |
+| `global_announcement` | `https://cofarmz.com/notifications?announcement={{1}}` | `135` |
+| `fpo_group_update` | `https://cofarmz.com/open?path=%2Ffpo-group` | |
+| `yield_date_overdue` | `https://cofarmz.com/open?path=%2Fuser-profile` | |
+| `profile_listing_reminder` | `https://cofarmz.com/{{1}}` | `user-profile?addCrop=true` |
+| `evening_explore` | `https://cofarmz.com/open?path=%2Ftop-picks` | |
+
+For the legacy profile completion, crop addition, and nearby match templates, use a static URL in the form `https://cofarmz.com/open?path=%2Fwhatsapp&type=profile_completion`, replacing the type with `crop_addition` or `nearby_matches` for the other two templates.
+
+Before rollout, confirm that `https://cofarmz.com/.well-known/assetlinks.json` serves the Android package and the signing certificate fingerprint for the distributed build. Test a WhatsApp button with the app closed and with it already running.
 
 ## Webhook and dispatch
 

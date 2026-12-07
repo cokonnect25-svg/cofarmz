@@ -70,16 +70,18 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
     }
     const messages = await sql`
-      SELECT id, sender_id, receiver_id, machinery_id, message,
-        message_type, media_url, media_thumbnail, file_name, file_size,
-        latitude, longitude, location_name, duration, created_at, read_at
-      FROM messages
+      SELECT m.id, m.sender_id, m.receiver_id, m.machinery_id, m.message,
+        m.message_type, m.media_url, m.media_thumbnail, m.file_name, m.file_size,
+        m.latitude, m.longitude, m.location_name, m.duration, m.created_at, m.read_at,
+        participant.name AS other_user_name
+      FROM messages m
+      LEFT JOIN "user" participant ON participant.id = ${otherUserId}
       WHERE (
-        (sender_id = ${userId} AND receiver_id = ${otherUserId} AND deleted_by_sender IS NOT TRUE)
+        (m.sender_id = ${userId} AND m.receiver_id = ${otherUserId} AND m.deleted_by_sender IS NOT TRUE)
         OR
-        (sender_id = ${otherUserId} AND receiver_id = ${userId} AND deleted_by_receiver IS NOT TRUE)
+        (m.sender_id = ${otherUserId} AND m.receiver_id = ${userId} AND m.deleted_by_receiver IS NOT TRUE)
       )
-      ORDER BY created_at ASC
+      ORDER BY m.created_at ASC
     `;
     return NextResponse.json(messages);
   } catch (error: any) {

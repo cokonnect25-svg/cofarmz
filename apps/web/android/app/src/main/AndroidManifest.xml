@@ -36,6 +36,11 @@
                 <data android:scheme="https" android:host="cofarmz.com" android:pathPrefix="/farmer-profile" />
                 <data android:scheme="https" android:host="cofarmz.com" android:pathPrefix="/reels" />
                 <data android:scheme="https" android:host="cofarmz.com" android:pathPrefix="/machinery-details" />
+                <data android:path="/messages" />
+                <data android:path="/notifications" />
+                <data android:path="/posts" />
+                <data android:path="/user-profile" />
+                <data android:path="/rent-machinery" />
                 <data android:scheme="https" android:host="www.cofarmz.com" android:pathPrefix="/open" />
                 <data android:scheme="https" android:host="www.cofarmz.com" android:pathPrefix="/farmer-profile" />
                 <data android:scheme="https" android:host="www.cofarmz.com" android:pathPrefix="/reels" />

@@ -164,7 +164,17 @@ function service(database,send){return load('lib/whatsapp.ts',{
  assert.equal(deep.getInAppPathFromSharedUrl('https://evil.example/open?path=/whatsapp'),null);
  assert.equal(deep.getInAppPathFromSharedUrl(deep.buildOpenUrl('/messages',{ownerId:'usr_204'})),
   '/messages?ownerId=usr_204');
- console.log('PASS all three CTA links and external-host rejection');
+ for (const route of [
+  '/notifications?announcement=135', '/posts?postId=81', '/reels?reelId=42',
+  '/machinery-details?id=42', '/farmer-profile?id=usr_204',
+  '/user-profile?addCrop=true', '/rent-machinery',
+ ]) {
+  assert.equal(deep.getInAppPathFromSharedUrl('https://cofarmz.com' + route), route);
+ }
+ for (const path of ['/booking-requests','/my-reservations','/notifications','/fpo-group','/user-profile','/top-picks']) {
+  assert.equal(deep.getInAppPathFromSharedUrl(deep.buildOpenUrl(path)), path);
+ }
+ console.log('PASS WhatsApp CTA routing and external-host rejection');
 
  let pushCalls=0;let queryCalls=0;
  const failingDb=()=>{throw new Error('simulated queue database failure');};

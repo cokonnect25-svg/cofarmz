@@ -19,6 +19,7 @@ const MESSAGE_DRAFT_KEY = 'cofarmz_message_draft';
 type MessageType = 'text' | 'image' | 'video' | 'audio' | 'file' | 'location';
 
 interface Message {
+  other_user_name?: string | null;
   id: number;
   sender_id: string;
   receiver_id: string;
@@ -363,10 +364,13 @@ function MessagesContent() {
   const searchParams = useSearchParams();
   const ownerId = searchParams.get('ownerId');
   const machineryId = searchParams.get('machineryId');
-  const ownerName = searchParams.get('ownerName');
+  const linkedOwnerName = searchParams.get('ownerName');
 
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
+  const ownerName = messages.find(message =>
+    (message.sender_id === ownerId || message.receiver_id === ownerId) && message.other_user_name?.trim()
+  )?.other_user_name?.trim() || linkedOwnerName;
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);

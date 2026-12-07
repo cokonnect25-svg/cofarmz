@@ -6,17 +6,8 @@ import { buildAndroidIntentUrl, COFARMZ_PLAY_STORE_URL, getInAppPathFromSharedUr
 
 function OpenInAppContent() {
   const searchParams = useSearchParams();
-  const path = searchParams.get('path') || '/';
-  const params = new URLSearchParams(searchParams.toString());
-  params.delete('path');
-  const query = params.toString();
-  const requestedPath = query ? `${path}?${query}` : path;
-  const targetPath = getInAppPathFromSharedUrl(`${COFARMZ_WEB_ORIGIN}${requestedPath}`) || '/';
-  // Android already registers /open as an App Link. Pass that URL through
-  // so the native listener can resolve the conversation destination.
-  const intentPath = targetPath.startsWith('/messages?')
-    ? `/open?${searchParams.toString()}`
-    : targetPath;
+  const intentPath = `/open?${searchParams.toString()}`;
+  const targetPath = getInAppPathFromSharedUrl(`${COFARMZ_WEB_ORIGIN}${intentPath}`) || '/';
   const androidIntentUrl = buildAndroidIntentUrl(intentPath);
 
   useEffect(() => {
