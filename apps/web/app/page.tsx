@@ -89,9 +89,12 @@ const [expandedId, setExpandedId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user?.id) return;
-    fetch(getApiUrl(`/api/posts?viewerId=${encodeURIComponent(user.id)}`))
+    fetch(getApiUrl(`/api/posts?viewerId=${encodeURIComponent(user.id)}&pageSize=10`))
       .then(response => response.ok ? response.json() : [])
-      .then(data => setProfilePosts(Array.isArray(data) ? data : []))
+      .then(data => {
+        const posts = Array.isArray(data) ? data : data?.posts;
+        setProfilePosts(Array.isArray(posts) ? posts.slice(0, 10) : []);
+      })
       .catch(() => setProfilePosts([]));
   }, [user?.id]);
 

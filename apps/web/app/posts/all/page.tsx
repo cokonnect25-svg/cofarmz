@@ -7,6 +7,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { getApiUrl } from '@/lib/api';
 import PostCard, { SocialPost } from '@/app/components/PostCard';
 
+const PAGE_SIZE = 10;
+
 export default function AllPostsPage() {
   const router = useRouter();
   const { user, loading, isAuthenticated } = useAuth();
@@ -23,13 +25,15 @@ export default function AllPostsPage() {
     setError('');
     try {
       const offset = reset ? 0 : offsetRef.current;
-      const response = await fetch(getApiUrl(`/api/posts?viewerId=${encodeURIComponent(user.id)}&offset=${offset}`));
+      const response = await fetch(getApiUrl(`/api/posts?viewerId=${encodeURIComponent(user.id)}&offset=${offset}&pageSize=${PAGE_SIZE}`));
       if (!response.ok) throw new Error('Could not load posts. Please try again.');
-      const data: SocialPost[] = await response.json();
+      const result = await response.json();
+      const data: SocialPost[] = Array.isArray(result) ? result : result?.posts;
       if (!Array.isArray(data)) throw new Error('Could not load posts. Please try again.');
-      setPosts(previous => reset ? data : [...previous, ...data.filter(post => !previous.some(existing => existing.id === post.id))]);
-      offsetRef.current = offset + data.length;
-      setHasMore(data.length === 50);
+      const page = data.slice(0, PAGE_SIZE);
+      setPosts(previous => reset ? page : [...previous, ...page.filter(post => !previous.some(existing => existing.id === post.id))]);
+      offsetRef.current = offset + page.length;
+      setHasMore(Array.isArray(result) ? data.length > PAGE_SIZE : result.hasMore === true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load posts. Please try again.');
     } finally {
@@ -59,7 +63,7 @@ export default function AllPostsPage() {
         {error && <div role="alert" className="rounded-2xl border border-red-100 bg-white p-5 text-center"><p className="text-sm text-red-600">{error}</p><button onClick={() => void load(posts.length === 0)} className="mt-3 text-sm font-bold text-green-700">Try again</button></div>}
         {busy && <div role="status" className="flex justify-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin text-green-600" />Loading posts...</div>}
         {!busy && !error && posts.length === 0 && <div className="rounded-3xl border border-dashed border-green-200 bg-white px-5 py-12 text-center"><Newspaper className="mx-auto mb-3 text-green-600" size={32} /><h2 className="font-bold text-slate-900">No community posts yet</h2><p className="mt-2 text-sm text-slate-500">Share the first update with your community.</p></div>}
-        {!busy && !error && hasMore && <button onClick={() => void load()} className="w-full rounded-2xl border border-green-200 bg-white py-3 text-sm font-bold text-green-700 hover:bg-green-50">Load older posts</button>}
+        {!busy && !error && hasMore && <button onClick={() => void load()} className="w-full rounded-2xl border border-green-200 bg-white py-3 text-sm font-bold text-green-700 hover:bg-green-50">Load more</button>}
       </section>
     </main>
   );

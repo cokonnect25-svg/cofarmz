@@ -2,6 +2,7 @@ import { enqueueWhatsAppEvent } from '@/lib/whatsapp';
 import sql from '@/app/api/utils/sql';
 import { NextResponse } from 'next/server';
 import { sendPushToFollowers } from '@/app/api/utils/push';
+import { isPostPhotoSource } from '@/lib/post-photo';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +38,10 @@ export async function GET(request: Request) {
   const userId = params.get('userId');
   const rawOffset = Number(params.get('offset') || 0);
   const offset = Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+  const requestedPageSize = Number(params.get('pageSize'));
+  const paginated = Number.isInteger(requestedPageSize) && requestedPageSize >= 1 && requestedPageSize <= 50;
+  const pageSize = paginated ? requestedPageSize : 50;
+  const limit = paginated ? pageSize + 1 : pageSize;
   try {
     await ensureSchema();
     let viewerRole = '';
@@ -56,9 +61,18 @@ export async function GET(request: Request) {
       WHERE (${userId || ''} = '' OR p.user_id = ${userId || ''})
         AND (p.audience = 'everyone' OR p.audience = ${viewerRole} OR p.user_id = ${viewerId || ''})
       ORDER BY p.created_at DESC, p.id DESC
-      LIMIT 50 OFFSET ${offset}
+      LIMIT ${limit} OFFSET ${offset}
     `;
-    return NextResponse.json(posts);
+    const photoOrigin = process.env.NODE_ENV === 'development'
+      ? new URL(request.url).origin
+      : process.env.NEXT_PUBLIC_BACKEND_URL || 'https://cofarmz-backend-866114557322.asia-south1.run.app';
+    const page = posts.slice(0, pageSize).map(post => {
+      if (typeof post.image_url !== 'string' || !isPostPhotoSource(post.image_url)) return post;
+      const photoUrl = new URL('/api/posts/photo', photoOrigin);
+      photoUrl.searchParams.set('src', post.image_url);
+      return { ...post, image_url: photoUrl.href };
+    });
+    return NextResponse.json(paginated ? { posts: page, hasMore: posts.length > pageSize } : page);
   } catch (error: any) {
     console.error('Error fetching posts:', error);
     return NextResponse.json({ error: error?.message || 'Failed to fetch posts' }, { status: 500 });
