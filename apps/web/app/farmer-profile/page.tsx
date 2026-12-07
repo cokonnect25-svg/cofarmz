@@ -1,5 +1,7 @@
 'use client';
 
+import CropPhoto from '@/app/components/CropPhoto';
+
 import { useAuth } from '@/hooks/useAuth';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, Suspense, useCallback, useRef } from 'react';
@@ -927,7 +929,7 @@ if (Capacitor.isNativePlatform()) {
                     >
                     <div className="m-2 h-20 w-16 self-start overflow-hidden rounded-xl sm:h-24 sm:w-20 bg-gradient-to-br from-green-50 to-emerald-100">
                       {crop.image_url ? (
-                        <img src={crop.image_url} alt={crop.crop_name} className="h-full w-full object-cover" />
+                        <CropPhoto src={crop.image_url} name={crop.crop_name} />
                       ) : (
                         <div className="grid h-full place-items-center">
                           <Wheat className="h-10 w-10 text-green-200" />

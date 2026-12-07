@@ -1,5 +1,7 @@
 'use client';
 
+import CropPhoto from '@/app/components/CropPhoto';
+
 import { isValidCropYieldDate } from '@/lib/crop-yield-date';
 import { fpoFetch } from '@/lib/fpo-fetch';
 import type { MarketQuote } from '@/lib/market-prices';
@@ -1492,7 +1494,12 @@ const fetchFollowersCounts = async () => {
                   ? <div className="text-center py-8"><p className="text-sm text-gray-600 mb-3">{cropProfileEmptyLabel}</p></div>
                   : <div className="space-y-3">{farmerCrops.map(crop => (
                     <div key={crop.id} className="flex items-start gap-3 bg-gray-50 p-3 rounded-lg border border-gray-200 cursor-pointer hover:bg-green-50 hover:border-green-200 transition-colors active:scale-[0.98]" onClick={() => setSelectedCrop(crop)}>
-<div className="h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-green-100 sm:h-24 sm:w-20">{crop.image_url ? <img src={crop.image_url} alt={crop.crop_name} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-green-600"><i aria-hidden="true" className="ph-bold ph-plant text-3xl"></i></div>}</div><div className="min-w-0 flex-1">                      <div className="flex justify-between items-start mb-2">
+                      <div className="h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-green-100 sm:h-24 sm:w-20">
+                        {crop.image_url ? <CropPhoto src={crop.image_url} name={crop.crop_name} /> : (
+                          <div className="grid h-full place-items-center text-green-600"><i aria-hidden="true" className="ph-bold ph-plant text-3xl" /></div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1"><div className="flex justify-between items-start mb-2">
                         <h4 className="font-semibold text-sm text-gray-900">{crop.crop_name}</h4>
                         <div className="flex gap-1">
                           <button onClick={(e) => { e.stopPropagation(); handleEditCropClick(crop); }} className="text-blue-600 hover:text-blue-700 text-xs p-1">
@@ -1674,7 +1681,7 @@ const fetchFollowersCounts = async () => {
             <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-5"></div>
 <div className="mb-5 h-52 w-full rounded-2xl bg-green-50">
   {selectedCrop.image_url ? (
-    <img src={selectedCrop.image_url} alt={selectedCrop.crop_name} className="h-full w-full rounded-2xl object-cover" />
+    <CropPhoto src={selectedCrop.image_url} name={selectedCrop.crop_name} className="overflow-hidden rounded-2xl" />
   ) : (
     <div className="grid h-full place-items-center">
       <i className="ph-bold ph-plant text-4xl text-green-200"></i>

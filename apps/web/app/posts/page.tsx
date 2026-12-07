@@ -7,10 +7,62 @@ import { getApiUrl } from '@/lib/api';
 import UserAvatar from '@/app/components/UserAvatar';
 import PostCard, { SocialPost } from '@/app/components/PostCard';
 
+async function resizePostPhoto(file: File): Promise<File> {
+ if (file.type !== 'image/jpeg' || file.size <= 300 * 1024) return file;
+
+ const url = URL.createObjectURL(file);
+ try {
+  const photo = new Image();
+  photo.src = url;
+  await photo.decode();
+  const scale = Math.min(1, 1600 / Math.max(photo.naturalWidth, photo.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(photo.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(photo.naturalHeight * scale));
+  const context = canvas.getContext('2d');
+  if (!context) return file;
+
+  context.drawImage(photo, 0, 0, canvas.width, canvas.height);
+  const resized = await new Promise<Blob | null>(resolve => {
+   canvas.toBlob(resolve, 'image/jpeg', 0.82);
+  });
+  return resized?.type === 'image/jpeg' && resized.size < file.size
+   ? new File([resized], file.name, { type: resized.type })
+   : file;
+ } catch {
+  return file;
+ } finally {
+  URL.revokeObjectURL(url);
+ }
+}
+
 export default function PostsPage() {
  const router=useRouter(), {user,loading}=useAuth(); const [posts,setPosts]=useState<SocialPost[]>([]),[content,setContent]=useState(''),[image,setImage]=useState(''),[audience,setAudience]=useState('everyone'),[busy,setBusy]=useState(false),[error,setError]=useState(''); const fileRef=useRef<HTMLInputElement>(null);
  const load=useCallback(async()=>{if(!user?.id)return;const r=await fetch(getApiUrl(`/api/posts?userId=${encodeURIComponent(user.id)}&viewerId=${encodeURIComponent(user.id)}`));if(r.ok)setPosts(await r.json())},[user?.id]); useEffect(()=>{void load()},[load]);
- const upload=async(e:React.ChangeEvent<HTMLInputElement>)=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;if(!f.type.startsWith('image/')||f.size>10485760)return setError('Choose an image smaller than 10MB.');setBusy(true);const b=new FormData();b.append('file',f);const r=await fetch(getApiUrl('/api/upload'),{method:'POST',body:b});const d=await r.json();r.ok?setImage(d.url):setError(d.error||'Upload failed');setBusy(false)};
+ const upload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  if (!file.type.startsWith('image/') || file.size > 10 * 1024 * 1024) {
+   setError('Choose an image smaller than 10MB.');
+   return;
+  }
+
+  setError('');
+  setBusy(true);
+  try {
+   const form = new FormData();
+   form.append('file', await resizePostPhoto(file));
+   const response = await fetch(getApiUrl('/api/upload'), { method: 'POST', body: form });
+   const result = await response.json();
+   if (response.ok) setImage(result.url);
+   else setError(result.error || 'Upload failed');
+  } catch {
+   setError('Upload failed');
+  } finally {
+   setBusy(false);
+  }
+ };
  const publish=async()=>{if(!user?.id||!content.trim())return;setBusy(true);const r=await fetch(getApiUrl('/api/posts'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:user.id,content,image_url:image||null,audience})});if(r.ok){setContent('');setImage('');await load()}else setError((await r.json()).error||'Could not publish post');setBusy(false)};
  const remove=async(id:number)=>{if(!user?.id||!confirm('Delete this post?'))return;const r=await fetch(getApiUrl(`/api/posts?id=${id}&userId=${encodeURIComponent(user.id)}`),{method:'DELETE'});if(r.ok)setPosts(v=>v.filter(p=>p.id!==id))};
  if(loading)return <div className="grid min-h-screen place-items-center"><div className="h-9 w-9 animate-spin rounded-full border-4 border-green-600 border-t-transparent"/></div>;
