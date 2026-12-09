@@ -7,6 +7,7 @@ import { buildAndroidIntentUrl, COFARMZ_PLAY_STORE_URL, getInAppPathFromSharedUr
 function OpenInAppContent() {
   const searchParams = useSearchParams();
   const intentPath = `/open?${searchParams.toString()}`;
+  const isWhatsApp = searchParams.get('source') === 'whatsapp';
   const targetPath = getInAppPathFromSharedUrl(`${COFARMZ_WEB_ORIGIN}${intentPath}`) || '/';
   const androidIntentUrl = buildAndroidIntentUrl(intentPath);
 
@@ -15,12 +16,13 @@ function OpenInAppContent() {
 
     if (isAndroid) {
       window.location.href = androidIntentUrl;
+      if (isWhatsApp) return;
       const fallback = window.setTimeout(() => {
         window.location.href = COFARMZ_PLAY_STORE_URL;
       }, 2500);
       return () => window.clearTimeout(fallback);
     }
-  }, [androidIntentUrl]);
+  }, [androidIntentUrl, isWhatsApp]);
 
   return (
     <main className="min-h-[100dvh] bg-white flex items-center justify-center px-6 text-center">
@@ -32,7 +34,7 @@ function OpenInAppContent() {
           <a href={androidIntentUrl} className="rounded-xl bg-green-700 px-4 py-3 text-sm font-black text-white shadow-sm">
             Open CoFarmz app
           </a>
-          <a href={targetPath} className="text-sm font-bold text-green-700">Continue on website</a>
+          {!isWhatsApp && <a href={targetPath} className="text-sm font-bold text-green-700">Continue on website</a>}
           <a href={COFARMZ_PLAY_STORE_URL} className="rounded-xl bg-gray-100 px-4 py-3 text-sm font-black text-gray-800">
             Install CoFarmz
           </a>

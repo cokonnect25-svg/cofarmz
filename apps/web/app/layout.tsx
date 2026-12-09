@@ -24,7 +24,7 @@ import AdSplash from "./components/AdSplash";
 import { BookingRequestsProvider } from '@/hooks/useBookingRequests';
 import { useHeartbeat } from '@/hooks/useHeartbeat';
 import { getApiUrl } from "@/lib/api";
-import { getInAppPathFromSharedUrl } from "@/lib/deep-link";
+import { getNativePathFromSharedUrl } from "@/lib/deep-link";
 
 const TOP_NAV_H = 64;
 const BOTTOM_NAV_H = 60;
@@ -84,18 +84,18 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
     let receivedUrl = false;
     const handleUrlOpen = async ({ url }: { url: string }) => {
       receivedUrl = true;
+      const inAppPath = getNativePathFromSharedUrl(url);
+      if (inAppPath) {
+        window.location.replace(inAppPath);
+        return;
+      }
+
       if (url.includes('auth-callback')) {
         await Browser.close();
         setTimeout(async () => {
           await authClient.getSession();
           window.location.replace('/');
         }, 500);
-        return;
-      }
-
-      const inAppPath = getInAppPathFromSharedUrl(url);
-      if (inAppPath) {
-        window.location.replace(inAppPath);
       }
     };
     const listener = App.addListener('appUrlOpen', handleUrlOpen);

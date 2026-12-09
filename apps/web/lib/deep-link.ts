@@ -51,6 +51,11 @@ export function buildAndroidIntentUrl(pathWithQuery: string) {
   return `intent://${intentPath}#Intent;scheme=https;package=${COFARMZ_APP_PACKAGE};S.browser_fallback_url=${encodeURIComponent(COFARMZ_PLAY_STORE_URL)};end`;
 }
 
+export function getAllowedInAppPath(pathWithQuery: string) {
+  const [path] = pathWithQuery.split('?', 1);
+  return ALLOWED_IN_APP_PATHS.has(path) ? pathWithQuery : null;
+}
+
 export function getInAppPathFromSharedUrl(rawUrl: string) {
   try {
     const url = new URL(rawUrl);
@@ -60,14 +65,21 @@ export function getInAppPathFromSharedUrl(rawUrl: string) {
       return ALLOWED_IN_APP_PATHS.has(path) ? `${path}${url.search}` : null;
     }
 
-    if (!ALLOWED_SHARED_LINK_HOSTS.has(url.hostname)) return null;
+    if (!['https:', 'http:'].includes(url.protocol) || !ALLOWED_SHARED_LINK_HOSTS.has(url.hostname)) return null;
 
     if (url.pathname === '/open') {
+      if (url.searchParams.get('source') === 'whatsapp') {
+        const destination = url.searchParams.get('to');
+        if (destination !== null) {
+          return getAllowedInAppPath(`/${destination}`);
+        }
+      }
       const path = url.searchParams.get('path') || '';
       if (!ALLOWED_IN_APP_PATHS.has(path)) return null;
 
       const params = new URLSearchParams(url.search);
       params.delete('path');
+      if (params.get('source') === 'whatsapp') params.delete('source');
       const query = params.toString();
       return query ? `${path}?${query}` : path;
     }
@@ -78,4 +90,16 @@ export function getInAppPathFromSharedUrl(rawUrl: string) {
   } catch {}
 
   return null;
+}
+
+export function getNativePathFromSharedUrl(rawUrl: string) {
+  const target = getInAppPathFromSharedUrl(rawUrl);
+  if (!target) return null;
+
+  const url = new URL(rawUrl);
+  if (url.pathname === '/open' && url.searchParams.get('source') === 'whatsapp'
+      && !target.startsWith('/whatsapp?') && target !== '/whatsapp') {
+    return `/whatsapp?${new URLSearchParams({ next: target })}`;
+  }
+  return target;
 }

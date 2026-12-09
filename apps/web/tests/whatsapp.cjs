@@ -162,6 +162,34 @@ function service(database,send){return load('lib/whatsapp.ts',{
  const deep=load('lib/deep-link.ts');
  for(const type of core.categories){assert(deep.getInAppPathFromSharedUrl(deep.buildOpenUrl('/whatsapp',{type})));}
  assert.equal(deep.getInAppPathFromSharedUrl('https://evil.example/open?path=/whatsapp'),null);
+ const open = 'https://cofarmz.com/open?source=whatsapp&';
+ for (const [buttonQuery, destination] of [
+  ['path=%2Fmessages&ownerId=usr_204', '/messages?ownerId=usr_204'],
+  ['path=%2Fbooking-requests', '/booking-requests'],
+  ['path=%2Fmy-reservations', '/my-reservations'],
+  ['path=%2Fnotifications', '/notifications'],
+  ['to=machinery-details?id=42', '/machinery-details?id=42'],
+  ['to=posts?postId=81', '/posts?postId=81'],
+  ['to=reels%3FreelId%3D42', '/reels?reelId=42'],
+  ['to=farmer-profile?id=usr_204', '/farmer-profile?id=usr_204'],
+  ['path=%2Ffarmer-profile&id=usr_204', '/farmer-profile?id=usr_204'],
+  ['path=%2Fnotifications&announcement=135', '/notifications?announcement=135'],
+  ['path=%2Ffpo-group', '/fpo-group'],
+  ['path=%2Fuser-profile', '/user-profile'],
+  ['to=user-profile?addCrop=true', '/user-profile?addCrop=true'],
+  ['to=rent-machinery', '/rent-machinery'],
+  ['path=%2Ftop-picks', '/top-picks'],
+ ]) {
+  assert.equal(deep.getInAppPathFromSharedUrl(open + buttonQuery), destination);
+  assert.equal(deep.getNativePathFromSharedUrl(open + buttonQuery),
+   '/whatsapp?' + new URLSearchParams({next: destination}));
+ }
+ for (const type of core.categories) {
+  assert.equal(deep.getNativePathFromSharedUrl(open + 'path=%2Fwhatsapp&type=' + type),
+   '/whatsapp?type=' + type);
+ }
+ assert.equal(deep.getNativePathFromSharedUrl(open + 'to=//evil.example/posts'), null);
+ assert.equal(deep.getNativePathFromSharedUrl('https://cofarmz.com/posts?postId=81'), '/posts?postId=81');
  assert.equal(deep.getInAppPathFromSharedUrl(deep.buildOpenUrl('/messages',{ownerId:'usr_204'})),
   '/messages?ownerId=usr_204');
  for (const route of [
