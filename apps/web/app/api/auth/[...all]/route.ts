@@ -45,19 +45,15 @@
 // }
 
 
-import { auth, websiteAuth } from "@/lib/auth";
+import { getAuth, getWebsiteAuth } from "@/lib/auth";
 import { toNextJsHandler } from "better-auth/next-js";
-
-const handler = toNextJsHandler(auth);
-const websiteHandler = toNextJsHandler(websiteAuth);
 
 function getHandler(req: Request) {
   // Netlify adds this fixed routing marker, including on Google's callback GET
   // where the browser does not send an Origin header. It is not an auth token.
-  return (req.headers.get("x-cofarmz-website") === "cofarmz.com"
-    || new URL(req.url).searchParams.get("__cofarmz_website") === "1")
-    ? websiteHandler
-    : handler;
+  const isWebsite = req.headers.get("x-cofarmz-website") === "cofarmz.com"
+    || new URL(req.url).searchParams.get("__cofarmz_website") === "1"
+  return toNextJsHandler(isWebsite ? getWebsiteAuth() : getAuth());
 }
 
 const DEFAULT_APP_ORIGIN = "https://cofarmz-backend-866114557322.asia-south1.run.app";

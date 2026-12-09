@@ -63,5 +63,13 @@ advanced: {
 });
 }
 
-export const auth = createAuth(appBaseURL);
-export const websiteAuth = createAuth("https://cofarmz.com");
+let auth: ReturnType<typeof createAuth> | undefined;
+
+export function getAuth() {
+  return auth ??= createAuth(appBaseURL);
+}
+let websiteAuth: ReturnType<typeof createAuth> | undefined;
+
+export function getWebsiteAuth() {
+  return websiteAuth ??= createAuth("https://cofarmz.com");
+}

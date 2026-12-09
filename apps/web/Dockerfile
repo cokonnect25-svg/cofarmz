@@ -4,7 +4,7 @@ WORKDIR /app
 
 COPY package*.json ./
 
-RUN npm ci --legacy-peer-deps
+RUN npm ci --legacy-peer-deps --include=optional && node -e "require('sharp')"
 
 COPY . .
 

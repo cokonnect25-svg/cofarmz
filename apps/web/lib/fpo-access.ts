@@ -1,4 +1,4 @@
-import { auth } from '@/lib/auth';
+import { getAuth } from '@/lib/auth';
 import { getSignedCookieUser } from '@/lib/session-user';
 import sql from '@/app/api/utils/sql';
 import { NextResponse } from 'next/server';
@@ -16,7 +16,7 @@ export async function requireActor(request: Request, admin = false) {
   if (!['GET','HEAD','OPTIONS'].includes(request.method) && !request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
     throw new FpoError('JSON request required',415);
   }
-  const session = await auth.api.getSession({ headers: request.headers });
+  const session = await getAuth().api.getSession({ headers: request.headers });
   const userId = session?.user?.id || (await getSignedCookieUser(request.headers))?.id;
   if (!userId) throw new FpoError('Sign in required', 401);
   const [actor] = await sql`SELECT id,role FROM "user" WHERE id=${userId}`;
