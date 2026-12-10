@@ -62,7 +62,8 @@ Before rollout, confirm that `https://cofarmz.com/.well-known/assetlinks.json` s
 
 ## Reliability and operations
 
-Unique `(user_id,category,event_key)` prevents duplicate events across repeated enqueue attempts. Scheduled reminders are keyed by India calendar day and rechecked before delivery. Match keys hash the crop and sorted distinct matched IDs, so re-saving an unchanged list does not generate a new event; counterpart updates are keyed by source user/crop. Frequencies may defer otherwise distinct events.
+Unique `(
+,category,event_key)` prevents duplicate events across repeated enqueue attempts. Scheduled reminders are keyed by India calendar day and rechecked before delivery. Match keys hash the crop and sorted distinct matched IDs, so re-saving an unchanged list does not generate a new event; counterpart updates are keyed by source user/crop. Frequencies may defer otherwise distinct events.
 
 Only explicit throttling/transient rejection is retried, up to three attempts, with Retry-After when available or a five-minute delay. Network loss, 5xx or an unidentifiable successful response is `unknown`, never automatically resent, because Meta's messages endpoint does not provide a send idempotency key. Dispatch claims are committed before the API call; interrupted workers quarantine claims after ten minutes. This favors avoiding duplicate charged messages and can skip a notification after an interrupted pre-send claim. Investigate unknown rows manually before any replay. Permanent API failures are terminal; configuration failures wait an hour. Disabling the integration stops queue dispatch.
 
