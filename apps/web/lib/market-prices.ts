@@ -43,7 +43,10 @@ async function loadMarketPrices(state: string, district: string | null, key: str
       ...(district ? { 'filters[district]': district } : {}),
     }).toString();
     const response = await fetch(url, { cache: 'no-store', signal });
-    if (!response.ok) throw new Error(`Mandi feed HTTP ${response.status}`);
+    if (!response.ok) {
+      if (response.status === 403) await logFeedRejection(response);
+      throw new Error(`Mandi feed HTTP ${response.status}`);
+    }
     const data = await response.json();
     if (!Array.isArray(data.records)) throw new Error('Mandi feed returned an invalid response');
 
@@ -73,6 +76,23 @@ async function loadMarketPrices(state: string, district: string | null, key: str
     }
   }
   throw new Error('Mandi feed exceeded the district page limit');
+}
+
+async function logFeedRejection(response: Response) {
+  const contentType = response.headers.get('content-type') ?? '';
+  const reader = response.body?.getReader();
+  const sample = (await reader?.read().catch(() => undefined))?.value;
+  void reader?.cancel().catch(() => {});
+  const message = new TextDecoder().decode(sample?.subarray(0, 4096)).toLowerCase();
+  console.warn('Mandi feed rejected request', {
+    status: response.status,
+    contentType: contentType.includes('json') ? 'json' : contentType.includes('html') ? 'html' : 'other',
+    cloudflare: response.headers.has('cf-ray'),
+    akamai: response.headers.has('akamai-grn') || message.includes('errors.edgesuite.net'),
+    authenticationError: /invalid api.key|api.key.{0,40}(invalid|expired|missing)/.test(message),
+    ipRestriction: /ip address.{0,60}(blocked|denied|not allowed|not authorized)/.test(message),
+    rateLimit: /rate limit|too many requests|quota exceeded/.test(message),
+  });
 }
 
 export function getMarketPrices(state: string, district: string | null, key: string) {
