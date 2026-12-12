@@ -22,7 +22,8 @@
     "import:fpo-localities": "node scripts/import-fpo-localities.cjs",
     "remind:yield": "node scripts/crop-yield-reminders.cjs",
     "remind:yield:once": "node scripts/crop-yield-reminders.cjs --once",
-    "test:whatsapp": "node tests/whatsapp.cjs"
+    "test:whatsapp": "node tests/whatsapp.cjs",
+    "test:market-prices": "node --test tests/market-prices.cjs"
   },
   "dependencies": {
     "20": "^3.1.9",

@@ -1528,7 +1528,12 @@ const fetchFollowersCounts = async () => {
                           const quote = visibleMarketPrices?.prices[crop.id];
                           return quote ? (
                             <div className="mt-1 rounded-md bg-green-100 px-2 py-1 text-green-900">
-                              <p className="font-semibold">Mandi price ₹{quote.price.toLocaleString('en-IN')} / quintal</p>
+                              <p className="font-semibold">Mandi prices (₹/quintal)</p>
+                              <dl className="grid grid-cols-3 gap-2">
+                                <div><dt>Minimum</dt><dd>{quote.minPrice?.toLocaleString('en-IN') ?? 'Unavailable'}</dd></div>
+                                <div><dt>Maximum</dt><dd>{quote.maxPrice?.toLocaleString('en-IN') ?? 'Unavailable'}</dd></div>
+                                <div><dt>Modal</dt><dd>{quote.price.toLocaleString('en-IN')}</dd></div>
+                              </dl>
                               <p>{quote.market}{quote.district ? `, ${quote.district}` : ''}{quote.variety ? ` · ${quote.variety}` : ''} · {quote.date.split('-').reverse().join('/')}</p>
                             </div>
                           ) : (
