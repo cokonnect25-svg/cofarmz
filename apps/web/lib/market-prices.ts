@@ -1,5 +1,6 @@
 export type MarketQuote = {
   market: string;
+  district: string;
   variety: string;
   date: string;
   price: number;
@@ -11,6 +12,7 @@ const resource = 'https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a
 const districtCache = new Map<string, { expiresAt: number; records: Promise<MarketRecord[]> }>();
 
 const aliases = new Map([
+  ['tomota', 'tomato'],
   ['corn', 'maize'],
   ['eggplant', 'brinjal'],
   ['okra', 'bhindi(ladies finger)'],
@@ -24,7 +26,7 @@ export function commodityKey(name: string) {
   return (aliases.get(normalized) ?? normalized).replace(/\s*([()])\s*/g, '$1');
 }
 
-async function loadDistrict(state: string, district: string, key: string): Promise<MarketRecord[]> {
+async function loadMarketPrices(state: string, district: string | null, key: string): Promise<MarketRecord[]> {
   const records: MarketRecord[] = [];
   const limit = 500;
   const signal = AbortSignal.timeout(12000);
@@ -38,10 +40,10 @@ async function loadDistrict(state: string, district: string, key: string): Promi
       limit: String(limit),
       offset: String(offset),
       'filters[state]': state,
-      'filters[district]': district,
+      ...(district ? { 'filters[district]': district } : {}),
     }).toString();
     const response = await fetch(url, { cache: 'no-store', signal });
-    if (!response.ok) throw new Error('Mandi feed request failed');
+    if (!response.ok) throw new Error(`Mandi feed HTTP ${response.status}`);
     const data = await response.json();
     if (!Array.isArray(data.records)) throw new Error('Mandi feed returned an invalid response');
 
@@ -51,11 +53,13 @@ async function loadDistrict(state: string, district: string, key: string): Promi
       if (!match || !Number.isFinite(price) || price <= 0 ||
           typeof row.commodity !== 'string' || typeof row.market !== 'string' ||
           String(row.state).trim().toLowerCase() !== state.toLowerCase() ||
-          String(row.district).trim().toLowerCase() !== district.toLowerCase()) continue;
+          typeof row.district !== 'string' || !row.district.trim() ||
+          (district && row.district.trim().toLowerCase() !== district.toLowerCase())) continue;
 
       records.push({
         commodity: commodityKey(row.commodity),
         market: row.market,
+        district: row.district.trim(),
         variety: typeof row.variety === 'string' ? row.variety : '',
         date: `${match[3]}-${match[2]}-${match[1]}`,
         price,
@@ -71,7 +75,7 @@ async function loadDistrict(state: string, district: string, key: string): Promi
   throw new Error('Mandi feed exceeded the district page limit');
 }
 
-export function getDistrictMarketPrices(state: string, district: string, key: string) {
+export function getMarketPrices(state: string, district: string | null, key: string) {
   const cacheKey = JSON.stringify([state, district]);
   const now = Date.now();
   const cached = districtCache.get(cacheKey);
@@ -82,7 +86,7 @@ export function getDistrictMarketPrices(state: string, district: string, key: st
     const oldest = districtCache.keys().next().value;
     if (oldest !== undefined) districtCache.delete(oldest);
   }
-  const records = loadDistrict(state, district, key).catch(error => {
+  const records = loadMarketPrices(state, district, key).catch(error => {
     if (districtCache.get(cacheKey)?.records === records) districtCache.delete(cacheKey);
     throw error;
   });

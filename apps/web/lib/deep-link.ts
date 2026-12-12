@@ -47,12 +47,11 @@ export function buildOpenUrl(path: string, params: Record<string, string | numbe
 
 export function buildAndroidIntentUrl(pathWithQuery: string) {
   const target = new URL(pathWithQuery, COFARMZ_WEB_ORIGIN);
-  const intentPath = `${target.host}${target.pathname}${target.search}`;
-  return `intent://${intentPath}#Intent;scheme=https;package=${COFARMZ_APP_PACKAGE};S.browser_fallback_url=${encodeURIComponent(COFARMZ_PLAY_STORE_URL)};end`;
+  return `intent://app${target.pathname}${target.search}#Intent;scheme=cofarmz;package=${COFARMZ_APP_PACKAGE};S.browser_fallback_url=${encodeURIComponent(COFARMZ_PLAY_STORE_URL)};end`;
 }
 
 export function getAllowedInAppPath(pathWithQuery: string) {
-  const [path] = pathWithQuery.split('?', 1);
+  const [path] = pathWithQuery.split(/[?#]/, 1);
   return ALLOWED_IN_APP_PATHS.has(path) ? pathWithQuery : null;
 }
 
@@ -60,12 +59,13 @@ export function getInAppPathFromSharedUrl(rawUrl: string) {
   try {
     const url = new URL(rawUrl);
 
-    if (url.protocol === 'cofarmz:') {
+    const appHandoff = url.protocol === 'cofarmz:' && url.hostname === 'app' && url.pathname === '/open';
+    if (url.protocol === 'cofarmz:' && !appHandoff) {
       const path = url.pathname.startsWith('/') ? url.pathname : `/${url.hostname}${url.pathname}`;
       return ALLOWED_IN_APP_PATHS.has(path) ? `${path}${url.search}` : null;
     }
 
-    if (!['https:', 'http:'].includes(url.protocol) || !ALLOWED_SHARED_LINK_HOSTS.has(url.hostname)) return null;
+    if (!appHandoff && (!['https:', 'http:'].includes(url.protocol) || !ALLOWED_SHARED_LINK_HOSTS.has(url.hostname))) return null;
 
     if (url.pathname === '/open') {
       if (url.searchParams.get('source') === 'whatsapp') {
@@ -80,8 +80,10 @@ export function getInAppPathFromSharedUrl(rawUrl: string) {
       const params = new URLSearchParams(url.search);
       params.delete('path');
       if (params.get('source') === 'whatsapp') params.delete('source');
+      const anchor = path === '/user-profile' && params.get('section') === 'current-crops' ? '#current-crops' : '';
+      if (anchor) params.delete('section');
       const query = params.toString();
-      return query ? `${path}?${query}` : path;
+      return `${path}${query ? `?${query}` : ''}${anchor}`;
     }
 
     if (ALLOWED_IN_APP_PATHS.has(url.pathname)) {

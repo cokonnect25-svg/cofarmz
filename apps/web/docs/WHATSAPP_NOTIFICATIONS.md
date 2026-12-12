@@ -29,7 +29,7 @@ The code defaults to the following template names. Each can be overridden by set
 
 Use approved templates with the production HTTPS origin on URL buttons. Dynamic URLs must have one trailing parameter. The sender submits a URL suffix such as `usr_204` or `posts?postId=81` for button index zero, separately from body parameters.
 
-Set button index zero to an HTTPS URL labeled **Open CoFarmz app** in WhatsApp Manager. Use a static URL button when the URL has no placeholder. Every button uses the verified Android App Link at /open. If WhatsApp opens a browser first, the handoff offers an app launch and a Play Store link. The app resumes the notification destination after sign-in. Update the configured Meta templates and wait for approval before switching template names in Cloud Run.
+Set button index zero to an HTTPS URL labeled **Open CoFarmz app** in WhatsApp Manager. Use a static URL button when the URL has no placeholder. Use the canonical `https://cofarmz.com/open` URLs below for every button. If WhatsApp opens a browser first, tap **Open CoFarmz app** on the handoff page. The app resumes the notification destination after sign-in. Update the configured Meta templates and wait for approval before switching template names in Cloud Run.
 
 | Template suffix | Button URL | Sample dynamic value |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ Set button index zero to an HTTPS URL labeled **Open CoFarmz app** in WhatsApp M
 | `social_reply` | `https://cofarmz.com/open?source=whatsapp&to={{1}}` | `reels?reelId=42` |
 | `global_announcement` | `https://cofarmz.com/open?source=whatsapp&path=%2Fnotifications&announcement={{1}}` | `135` |
 | `fpo_group_update` | `https://cofarmz.com/open?source=whatsapp&path=%2Ffpo-group` | |
-| `yield_date_overdue` | `https://cofarmz.com/open?source=whatsapp&path=%2Fuser-profile` | |
+| `yield_date_overdue` | `https://cofarmz.com/open?source=whatsapp&path=%2Fuser-profile&section=current-crops` | |
 | `profile_listing_reminder` | `https://cofarmz.com/open?source=whatsapp&to={{1}}` | `user-profile?addCrop=true` |
 | `evening_explore` | `https://cofarmz.com/open?source=whatsapp&path=%2Ftop-picks` | |
 

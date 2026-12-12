@@ -176,6 +176,7 @@ function service(database,send){return load('lib/whatsapp.ts',{
   ['path=%2Fnotifications&announcement=135', '/notifications?announcement=135'],
   ['path=%2Ffpo-group', '/fpo-group'],
   ['path=%2Fuser-profile', '/user-profile'],
+  ['path=%2Fuser-profile&section=current-crops', '/user-profile#current-crops'],
   ['to=user-profile?addCrop=true', '/user-profile?addCrop=true'],
   ['to=rent-machinery', '/rent-machinery'],
   ['path=%2Ftop-picks', '/top-picks'],
@@ -183,12 +184,19 @@ function service(database,send){return load('lib/whatsapp.ts',{
   assert.equal(deep.getInAppPathFromSharedUrl(open + buttonQuery), destination);
   assert.equal(deep.getNativePathFromSharedUrl(open + buttonQuery),
    '/whatsapp?' + new URLSearchParams({next: destination}));
+  const intent = deep.buildAndroidIntentUrl('/open?source=whatsapp&' + buttonQuery);
+  assert.match(intent, /^intent:\/\/app\/open\?.*#Intent;scheme=cofarmz;package=com\.cofarmz\.com;/);
+  assert.equal(deep.getNativePathFromSharedUrl(intent.split('#')[0].replace('intent:', 'cofarmz:')),
+   '/whatsapp?' + new URLSearchParams({next: destination}));
  }
  for (const type of core.categories) {
   assert.equal(deep.getNativePathFromSharedUrl(open + 'path=%2Fwhatsapp&type=' + type),
    '/whatsapp?type=' + type);
+  assert.equal(deep.getNativePathFromSharedUrl('cofarmz://app/open?source=whatsapp&path=%2Fwhatsapp&type=' + type),
+   '/whatsapp?type=' + type);
  }
  assert.equal(deep.getNativePathFromSharedUrl(open + 'to=//evil.example/posts'), null);
+ assert.equal(deep.getAllowedInAppPath('/user-profile#current-crops'), '/user-profile#current-crops');
  assert.equal(deep.getNativePathFromSharedUrl('https://cofarmz.com/posts?postId=81'), '/posts?postId=81');
  assert.equal(deep.getInAppPathFromSharedUrl(deep.buildOpenUrl('/messages',{ownerId:'usr_204'})),
   '/messages?ownerId=usr_204');

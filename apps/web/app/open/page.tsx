@@ -1,28 +1,35 @@
 'use client';
 
 import { Suspense, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { useSearchParams } from 'next/navigation';
-import { buildAndroidIntentUrl, COFARMZ_PLAY_STORE_URL, getInAppPathFromSharedUrl, COFARMZ_WEB_ORIGIN } from '@/lib/deep-link';
+import { buildAndroidIntentUrl, COFARMZ_PLAY_STORE_URL, getInAppPathFromSharedUrl, getNativePathFromSharedUrl, COFARMZ_WEB_ORIGIN } from '@/lib/deep-link';
 
 function OpenInAppContent() {
   const searchParams = useSearchParams();
   const intentPath = `/open?${searchParams.toString()}`;
   const isWhatsApp = searchParams.get('source') === 'whatsapp';
-  const targetPath = getInAppPathFromSharedUrl(`${COFARMZ_WEB_ORIGIN}${intentPath}`) || '/';
+  const openUrl = `${COFARMZ_WEB_ORIGIN}${intentPath}`;
+  const targetPath = getInAppPathFromSharedUrl(openUrl) || '/';
   const androidIntentUrl = buildAndroidIntentUrl(intentPath);
 
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) {
+      window.location.replace(getNativePathFromSharedUrl(openUrl) || '/notifications');
+      return;
+    }
+    if (isWhatsApp) return;
+
     const isAndroid = /Android/i.test(navigator.userAgent);
 
     if (isAndroid) {
       window.location.href = androidIntentUrl;
-      if (isWhatsApp) return;
       const fallback = window.setTimeout(() => {
         window.location.href = COFARMZ_PLAY_STORE_URL;
       }, 2500);
       return () => window.clearTimeout(fallback);
     }
-  }, [androidIntentUrl, isWhatsApp]);
+  }, [androidIntentUrl, isWhatsApp, openUrl]);
 
   return (
     <main className="min-h-[100dvh] bg-white flex items-center justify-center px-6 text-center">

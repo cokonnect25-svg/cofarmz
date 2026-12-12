@@ -527,7 +527,12 @@ const [processingFollow, setProcessingFollow] = useState<string | null>(null);
         const data = await response.json();
         if (!data.prices || typeof data.prices !== 'object') throw new Error('Invalid market price response');
         if (!controller.signal.aborted) {
-          setMarketPrices({ scope: marketPriceScope, prices: data.prices, needsLocation: data.needsLocation });
+          setMarketPrices({
+            scope: marketPriceScope,
+            prices: data.prices,
+            needsLocation: data.needsLocation,
+            failed: data.fallbackUnavailable,
+          });
         }
       } catch {
         if (!controller.signal.aborted) setMarketPrices({ scope: marketPriceScope, prices: {}, failed: true });
@@ -582,6 +587,12 @@ const [processingFollow, setProcessingFollow] = useState<string | null>(null);
 const isCommoditySupplier = userRole === 'supplier' && (supplierTypes.length === 0 || supplierTypes.includes('commodities'));
 const isEquipmentSupplier = userRole === 'supplier' && (supplierTypes.length === 0 || supplierTypes.includes('equipment'));
 const canManageCrops = userRole !== 'supplier' || isCommoditySupplier;
+
+useEffect(() => {
+  if (!mounted || loading || !isAuthenticated || !canManageCrops || window.location.hash !== '#current-crops') return;
+  setExpandedSection('crops');
+  document.getElementById('current-crops')?.scrollIntoView({ block: 'center' });
+}, [mounted, loading, isAuthenticated, canManageCrops]);
 const canManageEquipment = userRole !== 'supplier' || isEquipmentSupplier;
 const canUseFarmerCropFields = userRole === 'farmer' || userRole === 'fpo' || isCommoditySupplier;
 const cropProfileLabel = userRole === 'farmer' ? 'Current crops' : userRole === 'buyer' ? 'Crops/Commodities You Want to Buy' : 'Crops/Commodities';
@@ -1518,14 +1529,14 @@ const fetchFollowersCounts = async () => {
                           return quote ? (
                             <div className="mt-1 rounded-md bg-green-100 px-2 py-1 text-green-900">
                               <p className="font-semibold">Mandi price ₹{quote.price.toLocaleString('en-IN')} / quintal</p>
-                              <p>{quote.market}{quote.variety ? ` · ${quote.variety}` : ''} · {quote.date.split('-').reverse().join('/')}</p>
+                              <p>{quote.market}{quote.district ? `, ${quote.district}` : ''}{quote.variety ? ` · ${quote.variety}` : ''} · {quote.date.split('-').reverse().join('/')}</p>
                             </div>
                           ) : (
                             <p className="text-gray-600">
                               {!visibleMarketPrices ? 'Checking mandi price…' : visibleMarketPrices.needsLocation
                                 ? 'Set your profile state and district to see mandi prices.'
                                 : visibleMarketPrices.failed ? 'Mandi prices temporarily unavailable.'
-                                  : 'No mandi price reported for this crop in your district.'}
+                                  : 'No mandi price reported for this crop in your state.'}
                             </p>
                           );
                         })()}
