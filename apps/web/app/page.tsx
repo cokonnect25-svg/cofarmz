@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { Capacitor } from '@capacitor/core';
 import { getApiUrl } from '@/lib/api';
 import { getBrowserPosition } from '@/lib/browser-location';
+import WeatherFarmer from './components/WeatherFarmer';
 import UserAvatar from '@/app/components/UserAvatar';
 import PostCard, { SocialPost } from '@/app/components/PostCard';
 
@@ -37,6 +38,8 @@ interface CropEntry {
 }
 
 interface UserProfile {
+  latitude?: number | string;
+  longitude?: number | string;
   id: string;
   name: string;
   role: string;
@@ -67,6 +70,7 @@ function HomePageContent() {
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
 
   // New matching states
+  const [weatherPosition, setWeatherPosition] = useState<{ uid: string; latitude: number; longitude: number } | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [matchingResults, setMatchingResults] = useState<Farmer[]>([]);
   const [wasteBuyerResults, setWasteBuyerResults] = useState<Farmer[]>([]);
@@ -255,6 +259,7 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
               }
 
               console.log('User Location:', lat, lon);
+              setWeatherPosition({ uid: String(uid), latitude: lat, longitude: lon });
               fetchMatches(lat, lon);
 
             } catch (err) {
@@ -291,6 +296,7 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
     const handler = (e: any) => {
       const { latitude, longitude } = e.detail;
       const uid = user?.id;
+      if (uid) setWeatherPosition({ uid: String(uid), latitude, longitude });
       if (!uid || !userProfile) return;
       const userCrops = userProfile.crops?.map((c: any) => c.crop_name) || [];
      if (userProfile?.role !== 'supplier' && userProfile?.role !== 'fpo' && userCrops.length === 0) return;
@@ -362,6 +368,8 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
   };
 
   const effectiveUser = user;
+  const live = user && weatherPosition?.uid === String(user.id) ? weatherPosition : null;
+  const saved = user && String(userProfile?.id) === String(user.id) ? userProfile : null;
 
   // Show splash/loading while checking auth
   if (!mounted || loading) {
@@ -391,16 +399,14 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
       <section className="relative isolate overflow-hidden bg-gradient-to-br from-green-950 via-green-800 to-emerald-700 px-5 py-8 text-white sm:px-8 sm:py-12">
         <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full border-[40px] border-white/5"></div>
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 right-24 h-64 w-64 rounded-full bg-lime-300/10"></div>
-        <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-6">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-5 lg:grid-cols-2">
           <div className="max-w-xl">
             <p className="mb-3 flex items-center gap-2 text-sm font-medium text-green-100"><span className="h-2 w-2 rounded-full bg-lime-300"></span>Welcome back, {effectiveUser?.name?.split(' ')[0] || 'Farmer'}</p>
             <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">Good connections.<br /><span className="text-lime-200">Better harvests.</span></h1>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-green-100 sm:text-base">Your farming community, fresh opportunities and the tools to grow.</p>
             <a href="#nearby-heading" className="mt-5 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-green-900 shadow-sm transition hover:bg-lime-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">Find your community <i aria-hidden="true" className="ph-bold ph-arrow-down"></i></a>
           </div>
-          <div aria-hidden="true" className="hidden h-36 w-36 shrink-0 items-center justify-center rounded-[40px] border border-white/15 bg-white/10 shadow-xl sm:flex lg:h-44 lg:w-44">
-            <i className="ph-fill ph-plant text-8xl text-lime-200"></i>
-          </div>
+          <WeatherFarmer key={user?.id} position={live || saved} live={!!live} />
         </div>
       </section>
 

@@ -1,0 +1,36 @@
+﻿.bubble {
+  position: relative;
+  flex: 1;
+  background: #fcfff2;
+  color: #123c28;
+  border-radius: 22px;
+  padding: clamp(12px, 3vw, 22px);
+  box-shadow: 0 8px 24px #052e1633;
+}
+.bubble::before {
+  content: '';
+  position: absolute;
+  right: 99%;
+  top: 50%;
+  border: 10px solid transparent;
+  border-right: 18px solid #fcfff2;
+  transform: translateY(-35%) skewY(-18deg);
+}
+.bubble button {
+  color: #166534;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  padding-block: 5px;
+}
+.word { display: inline-block; white-space: pre; }
+@media (prefers-reduced-motion: no-preference) {
+  .word { animation: speak .32s ease-out backwards; }
+  .mouth { transform-origin: 72px 77px; animation: talk .22s ease-in-out 7; }
+}
+@keyframes speak {
+  from { opacity: 0; transform: translate(-14px, 4px) scale(.9); }
+}
+@keyframes talk {
+  50% { transform: scaleY(.22); }
+}
