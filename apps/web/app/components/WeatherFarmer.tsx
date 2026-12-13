@@ -66,9 +66,7 @@ export default function WeatherFarmer({ children, position, live }: { children: 
         const temp = current?.temperature_2m;
         const chance = daily?.precipitation_probability_max?.[0];
         if (!Number.isFinite(temp) || !Number.isInteger(current?.weather_code)) throw new Error('Incomplete forecast');
-        const outlook = !Number.isFinite(chance) ? '' : chance >= 60
-          ? ' Keep an umbrella handy! Rain chances reach ' + chance + '% today.'
-          : ' Rain chances peak at ' + chance + '% today.';
+        const outlook = Number.isFinite(chance) ? ' Rain chance up to ' + chance + '%.' : '';
         if (active) setReport({ area, message: describe(current.weather_code) + ', ' + Math.round(temp) + '°C right now.' + outlook });
       } catch {
         if (active) setReport({ area, failed: true, message: 'I couldn’t get the weather just now.' });
@@ -105,18 +103,18 @@ export default function WeatherFarmer({ children, position, live }: { children: 
 
   useEffect(() => {
     if (paused || focused || locationState === 'busy') return;
-    const timer = window.setTimeout(() => setWeather(!weather), weather ? 9000 : 5500);
+    const timer = window.setTimeout(() => setWeather(!weather), 2000);
     return () => window.clearTimeout(timer);
-  }, [weather, paused, focused, locationState, message]);
+  }, [weather, paused, focused, locationState]);
 
   return (
-    <div role="region" aria-label="Community and weather" aria-roledescription="carousel">
+    <div className="relative" role="region" aria-label="Community and weather" aria-roledescription="carousel">
       <div className={styles.viewport} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
         <div className={styles.slide} inert={weather} data-visible={!weather}>
           {children}
         </div>
         <aside aria-label="Local weather" inert={!weather} data-visible={weather} className={styles.slide}>
-          <div className={styles.scene} key={String(weather) + message}>
+          <div className={styles.scene} key={message}>
             <svg aria-hidden="true" viewBox="0 0 887 1774" className={styles.farmer}>
               <image href="/assets/weather-farmer.png" width="887" height="1774" />
               <g className={styles.mouth}>
@@ -129,26 +127,21 @@ export default function WeatherFarmer({ children, position, live }: { children: 
               <div className="text-xs font-bold text-green-700">{live || device ? 'Near you' : area ? 'Profile location' : 'Local weather'} · Today</div>
               <p aria-live="polite" aria-atomic="true" className="my-1 text-sm font-bold leading-snug sm:text-lg">
                 <span key={message}>
-                  {message.split(' ').map((word, i) => <span className={styles.word} key={i} style={{ animationDelay: 700 + i * 95 + 'ms' }}>{word} </span>)}
+                  {message.split(' ').map((word, i) => <span className={styles.word} key={i} style={{ animationDelay: 220 + i * 32 + 'ms' }}>{word} </span>)}
                 </span>
               </p>
               {result?.failed ? <button onClick={() => { setReport(undefined); setRetry(n => n + 1); }}>Try again</button>
-                : area ? <a className="text-xs text-green-800 underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>
+                : area ? null
                 : <button disabled={locationState === 'busy'} onClick={locate}>Use my location</button>}
             </div>
           </div>
         </aside>
       </div>
-      <div className="mt-3 flex items-center justify-center gap-1">
+      <div className="absolute inset-x-0 -bottom-8 flex items-center justify-center">
         {['Community quote', 'Local weather'].map((label, index) => (
           <button key={label} aria-label={label} aria-pressed={weather === Boolean(index)}
             className={styles.dot} onClick={() => setWeather(Boolean(index))} />
         ))}
-        <button aria-label={paused ? 'Resume slideshow' : 'Pause slideshow'}
-          className="grid h-10 w-10 place-items-center rounded-full bg-white/10 hover:bg-white/20"
-          onClick={() => setPaused(value => !value)}>
-          <i aria-hidden="true" className={paused ? 'ph-fill ph-play' : 'ph-fill ph-pause'} />
-        </button>
       </div>
     </div>
   );
