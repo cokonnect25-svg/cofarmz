@@ -29,7 +29,7 @@ function describe(code: number) {
   return 'Local weather';
 }
 
-export default function WeatherFarmer({ position, live }: { position: Position | null; live: boolean }) {
+export default function WeatherFarmer({ children, position, live }: { children: React.ReactNode; position: Position | null; live: boolean }) {
   const [device, setDevice] = useState<Position | null>(null);
   const [locationState, setLocationState] = useState<'idle' | 'busy' | 'error'>('idle');
   const [report, setReport] = useState<Report>();
@@ -90,48 +90,66 @@ export default function WeatherFarmer({ position, live }: { position: Position |
     locationState === 'busy' ? 'Finding your location…' :
     locationState === 'error' ? 'Allow location access or set your location in My Profile.' :
     'What’s the weather on your farm today?');
+
+  const [weather, setWeather] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setPaused(motion.matches);
+    update();
+    motion.addEventListener('change', update);
+    return () => motion.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    if (paused || focused || locationState === 'busy') return;
+    const timer = window.setTimeout(() => setWeather(!weather), weather ? 9000 : 5500);
+    return () => window.clearTimeout(timer);
+  }, [weather, paused, focused, locationState, message]);
+
   return (
-    <aside aria-label="Local weather" className="flex items-center gap-2">
-      <svg key={message} aria-hidden="true" viewBox="0 0 120 150" className="w-[30%] max-w-[145px] shrink-0">
-        <defs>
-          <linearGradient id="shirt" x2="1" y2="1"><stop stopColor="#a3e635"/><stop offset="1" stopColor="#15803d"/></linearGradient>
-          <linearGradient id="skin" x2=".3" y2="1"><stop stopColor="#ffbe79"/><stop offset="1" stopColor="#ca6128"/></linearGradient>
-        </defs>
-        <circle cx="57" cy="91" r="55" fill="#d9f99d"/>
-        <path fill="url(#shirt)" d="M9 117Q15 91 51 90Q91 85 104 120A56 56 0 0 1 9 117"/>
-        <path fill="#b75727" d="M45 77H74V99L60 112L45 98Z"/>
-        <path fill="#166534" d="M44 89L60 111L39 105L33 97ZM74 89L60 111L82 103L81 94Z"/>
-        <path fill="#fff2cb" d="M34 93Q22 95 20 130L36 142Q34 107 43 90Z"/>
-        <path stroke="#b77925" strokeWidth="2" d="M21 124L35 134M22 120L35 130"/>
-        <g transform="rotate(-9 60 50)">
-          <path fill="#f6b63e" d="M24 44Q28 3 59 4T95 44"/>
-          <path fill="#228448" d="M26 29Q60 23 93 29L96 40H24Z"/>
-          <ellipse cx="59" cy="46" rx="58" ry="18" fill="#ad591b" stroke="#ffcc58" strokeWidth="6"/>
-        </g>
-        <path fill="#291916" d="M31 65Q14 36 55 31Q96 21 94 58L48 82Z"/>
-        <path fill="url(#skin)" d="M39 57Q37 36 74 37Q94 36 94 68Q97 93 69 95Q50 95 41 77Q24 76 29 62Q32 57 39 62Z"/>
-        <path fill="#291916" d="M37 68Q19 41 52 33Q84 21 93 42Q77 35 70 43Q56 54 49 46L43 69Z"/>
-        <path stroke="#361e16" strokeWidth="4" strokeLinecap="round" fill="none" d="M52 56Q59 51 65 54M77 53Q83 50 88 54"/>
-        {[60,83].map(x => <g key={x}><ellipse cx={x} cy="62" rx="6" ry="5" fill="white"/><circle cx={x+2} cy="62" r="4" fill="#281712"/><circle cx={x+3} cy="60" r="1.4" fill="white"/></g>)}
-        <path fill="#b45323" d="M72 58L78 69L70 70Z"/>
-        <g className={styles.mouth}>
-          <path fill="#591f18" d="M58 77Q72 81 86 75Q77 98 58 77"/>
-          <path fill="white" d="M60 77Q72 80 84 76Q75 86 60 77"/>
-        </g>
-        <path fill="#291916" d="M72 72Q79 67 91 76Q86 80 72 76Q61 83 51 77Q64 68 72 72"/>
-        <path fill="url(#skin)" stroke="#aa511d" d="M83 118L95 107L98 93Q100 88 103 93L104 101L115 96Q121 96 116 103L111 107Q115 116 104 120L94 129Q84 134 83 118"/>
-      </svg>
-      <div className={styles.bubble}>
-        <div className="text-xs font-bold text-green-700">{live || device ? 'Near you' : area ? 'Profile location' : 'Local weather'} · Today</div>
-        <p aria-live="polite" aria-atomic="true" className="my-1 text-sm font-bold leading-snug sm:text-lg">
-          <span key={message}>
-            {message.split(' ').map((word, i) => <span className={styles.word} key={i} style={{ animationDelay: i * 95 + 'ms' }}>{word} </span>)}
-          </span>
-        </p>
-        {result?.failed ? <button onClick={() => { setReport(undefined); setRetry(n => n + 1); }}>Try again</button>
-          : area ? <a className="text-xs text-green-800 underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>
-          : <button disabled={locationState === 'busy'} onClick={locate}>Use my location</button>}
+    <div role="region" aria-label="Community and weather" aria-roledescription="carousel">
+      <div className={styles.viewport} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
+        <div className={styles.slide} inert={weather} data-visible={!weather}>
+          {children}
+        </div>
+        <aside aria-label="Local weather" inert={!weather} data-visible={weather} className={styles.slide}>
+          <div className={styles.scene} key={String(weather) + message}>
+            <svg aria-hidden="true" viewBox="0 0 887 1774" className={styles.farmer}>
+              <image href="/assets/weather-farmer.png" width="887" height="1774" />
+              <g className={styles.mouth}>
+                <path fill="#54211b" d="M442 309Q480 325 516 303Q489 346 442 309"/>
+                <path fill="#fff7ed" d="M442 309Q480 322 516 303Q487 330 442 309"/>
+                <path fill="#e77768" d="M465 322Q482 317 498 321Q484 332 465 322"/>
+              </g>
+            </svg>
+            <div className={styles.bubble}>
+              <div className="text-xs font-bold text-green-700">{live || device ? 'Near you' : area ? 'Profile location' : 'Local weather'} · Today</div>
+              <p aria-live="polite" aria-atomic="true" className="my-1 text-sm font-bold leading-snug sm:text-lg">
+                <span key={message}>
+                  {message.split(' ').map((word, i) => <span className={styles.word} key={i} style={{ animationDelay: 700 + i * 95 + 'ms' }}>{word} </span>)}
+                </span>
+              </p>
+              {result?.failed ? <button onClick={() => { setReport(undefined); setRetry(n => n + 1); }}>Try again</button>
+                : area ? <a className="text-xs text-green-800 underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>
+                : <button disabled={locationState === 'busy'} onClick={locate}>Use my location</button>}
+            </div>
+          </div>
+        </aside>
       </div>
-    </aside>
+      <div className="mt-3 flex items-center justify-center gap-1">
+        {['Community quote', 'Local weather'].map((label, index) => (
+          <button key={label} aria-label={label} aria-pressed={weather === Boolean(index)}
+            className={styles.dot} onClick={() => setWeather(Boolean(index))} />
+        ))}
+        <button aria-label={paused ? 'Resume slideshow' : 'Pause slideshow'}
+          className="grid h-10 w-10 place-items-center rounded-full bg-white/10 hover:bg-white/20"
+          onClick={() => setPaused(value => !value)}>
+          <i aria-hidden="true" className={paused ? 'ph-fill ph-play' : 'ph-fill ph-pause'} />
+        </button>
+      </div>
+    </div>
   );
 }

@@ -24,13 +24,32 @@
   padding-block: 5px;
 }
 .word { display: inline-block; white-space: pre; }
+.viewport { display: grid; overflow: hidden; padding: 5px; }
+.slide { grid-area: 1 / 1; min-width: 0; display: grid; align-items: center; }
+.slide[data-visible="false"] { opacity: 0; transform: translateX(-100%); pointer-events: none; }
+.slide:last-child[data-visible="false"] { transform: translateX(100%); }
+.scene { display: flex; align-items: center; justify-content: center; gap: 4%; }
+.farmer { width: 34%; max-width: 144px; flex: none; filter: drop-shadow(0 5px 5px #032f2070); }
+.scene .bubble { max-width: 480px; margin-bottom: 5%; }
+.scene .bubble::before { top: 32%; }
+.dot { display: grid; place-items: center; width: 40px; height: 40px; }
+.dot::before { content: ''; width: 10px; height: 8px; border-radius: 8px; background: #ffffff70; }
+.dot[aria-pressed="true"]::before { width: 34px; background: #d9f99d; }
 @media (prefers-reduced-motion: no-preference) {
+  .slide { transition: transform .85s cubic-bezier(.65,0,.25,1), opacity .7s ease; }
+  .dot::before { transition: width .45s ease; }
   .word { animation: speak .32s ease-out backwards; }
-  .mouth { transform-origin: 72px 77px; animation: talk .22s ease-in-out 7; }
+  .mouth { transform-origin: 480px 310px; animation: talk .23s .7s ease-in-out 8 both; }
+  .farmer { animation: nod 3.6s ease-in-out 2 .7s; transform-origin: 50% 95%; }
 }
+.mouth { opacity: 0; }
 @keyframes speak {
   from { opacity: 0; transform: translate(-14px, 4px) scale(.9); }
 }
 @keyframes talk {
-  50% { transform: scaleY(.22); }
+  0%, 100% { opacity: 0; transform: scaleY(.25); }
+  45% { opacity: 1; transform: scaleY(1.15); }
+}
+@keyframes nod {
+  50% { transform: rotate(1.5deg) translateY(-2px); }
 }
