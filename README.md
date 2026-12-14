@@ -65,4 +65,18 @@ After deployment, check:
 ```text
 Website: https://cofarmz-backend-866114557322.asia-south1.run.app
 Health:  https://cofarmz-backend-866114557322.asia-south1.run.app/api/ping
+
+### Mandi price API
+
+The farmer profile reads official market prices from Data.gov.in. On the
+`cofarmz-backend` Cloud Run service, use the server-only runtime environment
+variable `DATA_GOV_IN_API_KEY`. For a Secret Manager binding, grant the Cloud Run
+runtime service account access to the secret and expose the selected secret
+version as that same environment variable. Keep the value out of source
+control, client-side variables, and build arguments.
+
+The market price tests run with `npm run test:market-prices` from `apps/web`.
+After an approved rollout, validate the lookup with a signed-in farmer in
+Tamil Nadu and Telangana. If the live service returns 503, check the Cloud Run
+logs for the provider HTTP status and the district or state lookup stage.
 ```
