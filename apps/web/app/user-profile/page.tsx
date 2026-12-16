@@ -1527,14 +1527,23 @@ const fetchFollowersCounts = async () => {
                         {marketPriceScope && !crop.is_crop_waste && crop.crop_type !== 'buy' && (() => {
                           const quote = visibleMarketPrices?.prices[crop.id];
                           return quote ? (
-                            <div className="mt-1 rounded-md bg-green-100 px-2 py-1 text-green-900">
-                              <p className="font-semibold">Mandi prices (₹/quintal)</p>
-                              <dl className="grid grid-cols-3 gap-2">
-                                <div><dt>Minimum</dt><dd>{quote.minPrice?.toLocaleString('en-IN') ?? 'Unavailable'}</dd></div>
-                                <div><dt>Maximum</dt><dd>{quote.maxPrice?.toLocaleString('en-IN') ?? 'Unavailable'}</dd></div>
-                                <div><dt>Modals</dt><dd>{quote.price.toLocaleString('en-IN')}</dd></div>
+                            <div className="mt-1 w-full min-w-0 rounded-md bg-green-100 px-2.5 py-2 text-green-900 sm:px-3">
+                              <p className="font-semibold">Mandi prices</p>
+                              <p className="mb-1 text-[11px] font-semibold text-green-800 sm:text-xs">₹/quintal</p>
+                              <dl className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                                {([
+                                  ['Minimum', quote.minPrice],
+                                  ['Maximum', quote.maxPrice],
+                                  ['Modal Price', quote.price],
+                                ] as const).map(([label, value]) => {
+                                  const available = typeof value === 'number' && Number.isFinite(value) && value > 0;
+                                  return <div key={label} className="min-w-0 rounded bg-white/60 px-1.5 py-1 sm:px-2">
+                                    <dt className="text-[10px] leading-tight text-green-800 sm:text-xs">{label}</dt>
+                                    <dd className="break-words text-xs font-bold leading-tight tabular-nums sm:text-sm">{available ? `₹${value.toLocaleString('en-IN')}` : 'Unavailable'}</dd>
+                                  </div>;
+                                })}
                               </dl>
-                              <p>{quote.market}{quote.district ? `, ${quote.district}` : ''}{quote.variety ? ` · ${quote.variety}` : ''} · {quote.date.split('-').reverse().join('/')}</p>
+                              <p className="mt-1.5 break-words text-[11px] leading-snug text-green-900 sm:text-xs">{[quote.market, quote.district, quote.variety, quote.date?.split('-').reverse().join('/')].filter(Boolean).join(' · ')}</p>
                             </div>
                           ) : (
                             <p className="text-gray-600">
