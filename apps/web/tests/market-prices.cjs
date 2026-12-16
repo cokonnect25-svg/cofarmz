@@ -160,6 +160,111 @@ test('rejects failed and incomplete responses, clears failures from cache, and k
   assert.ok(!JSON.stringify(warn.mock.calls[0].arguments).includes(key));
 });
 
+test('429 responses log safe diagnostics, share the pending request, and respect Retry-After cooldown', async t => {
+  const { getMarketPrices } = setup();
+  let now = 1_800_000_000_000;
+  t.mock.method(Date, 'now', () => now);
+  const warn = t.mock.method(console, 'warn', () => {});
+  let attempts = 0;
+  const fetch = t.mock.method(global, 'fetch', async () => {
+    attempts++;
+    if (attempts === 1) {
+      return new Response(`quota exceeded ${key}`, {
+        status: 429,
+        headers: {
+          'content-type': 'text/plain',
+          'retry-after': '5',
+          'x-ratelimit-remaining': '0',
+          'cf-ray': 'safe-id',
+        },
+      });
+    }
+    return page(0, [banana]);
+  });
+  const args = [banana.state, banana.district, key];
+
+  const first = getMarketPrices(...args);
+  const concurrent = getMarketPrices(...args);
+  assert.strictEqual(first, concurrent);
+  await assert.rejects(first, /Mandi feed HTTP 429/);
+  await assert.rejects(getMarketPrices(...args), /Mandi feed HTTP 429/);
+  assert.equal(fetch.mock.callCount(), 1);
+
+  const diagnostic = JSON.stringify(warn.mock.calls[0].arguments);
+  assert.ok(!diagnostic.includes(key));
+  assert.match(diagnostic, /"status":429/);
+  assert.match(diagnostic, /"retryAfterPresent":true/);
+  assert.match(diagnostic, /"retryAfterSeconds":5/);
+  assert.match(diagnostic, /"x-ratelimit-remaining"/);
+  assert.match(diagnostic, /"cloudflare":true/);
+  assert.match(diagnostic, /"quotaOrRateLimit":true/);
+
+  now += 5001;
+  const recovered = await getMarketPrices(...args);
+  assert.equal(recovered.length, 1);
+  assert.deepEqual(
+    [recovered[0].commodity, recovered[0].date, recovered[0].price],
+    ['banana', '2026-12-12', 4500],
+  );
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test('invalid Retry-After uses the default cooldown and failed responses are not cached as empty prices', async t => {
+  const { getMarketPrices } = setup();
+  let now = 1_800_000_000_000;
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(console, 'warn', () => {});
+  let attempts = 0;
+  const fetch = t.mock.method(global, 'fetch', async () => {
+    attempts++;
+    return attempts === 1
+      ? new Response('rate limit', { status: 429, headers: { 'retry-after': 'later' } })
+      : page(0, [banana]);
+  });
+  const args = [banana.state, null, key];
+
+  await assert.rejects(getMarketPrices(...args), /Mandi feed HTTP 429/);
+  await assert.rejects(getMarketPrices(...args), /Mandi feed HTTP 429/);
+  assert.equal(fetch.mock.callCount(), 1);
+  now += 59_999;
+  await assert.rejects(getMarketPrices(...args), /Mandi feed HTTP 429/);
+  assert.equal(fetch.mock.callCount(), 1);
+
+  now += 2;
+  const recovered = await getMarketPrices(...args);
+  assert.equal(recovered.length, 1);
+  assert.equal(recovered[0].commodity, 'banana');
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test('district 429 blocks state fallback during shared cooldown and normal requests resume after expiry', async t => {
+  configureTestKey(t);
+  const { GET } = setup();
+  const error = t.mock.method(console, 'error', () => {});
+  t.mock.method(console, 'warn', () => {});
+  let now = 1_800_000_000_000;
+  t.mock.method(Date, 'now', () => now);
+  let attempts = 0;
+  const fetch = t.mock.method(global, 'fetch', async () => {
+    attempts++;
+    return attempts === 1
+      ? new Response('too many requests', { status: 429, headers: { 'retry-after': '5' } })
+      : page(0, [banana]);
+  });
+
+  const response = await GET(new Request('http://localhost/api/farmer-crops/market-prices'));
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { prices: {}, fallbackUnavailable: true });
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.ok(!JSON.stringify(error.mock.calls).includes(key));
+
+  now += 5001;
+  const recovered = await GET(new Request('http://localhost/api/farmer-crops/market-prices'));
+  assert.equal(recovered.status, 200);
+  assert.equal((await recovered.json()).prices[17].price, 4500);
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
 test('keeps genuine district prices on state-feed failure and returns 503 when neither feed works', async t => {
   configureTestKey(t);
   const { GET, profile } = setup();

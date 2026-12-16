@@ -14,6 +14,11 @@ type MarketRecord = MarketQuote & { commodity: string };
 
 const resource = 'https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070';
 const marketCache = new Map<string, { expiresAt: number; records: Promise<MarketRecord[]> }>();
+const rateLimitCooldowns = new Map<string, { expiresAt: number }>();
+let sharedRateLimitCooldownExpiresAt = 0;
+const successfulCacheTtlMs = 60 * 60 * 1000;
+const defaultRateLimitCooldownMs = 60 * 1000;
+const maxRateLimitCooldownMs = 15 * 60 * 1000;
 
 const aliases = new Map([
   ['tomota', 'tomato'],
@@ -47,7 +52,7 @@ function arrivalDate(value: unknown) {
   return isValidCropYieldDate(date) ? date : null;
 }
 
-async function loadMarketPrices(state: string, district: string | null, key: string): Promise<MarketRecord[]> {
+async function loadMarketPrices(state: string, district: string | null, key: string, cacheKey: string): Promise<MarketRecord[]> {
   const records: MarketRecord[] = [];
   const limit = 500;
   const deadline = AbortSignal.timeout(60000);
@@ -69,7 +74,16 @@ async function loadMarketPrices(state: string, district: string | null, key: str
       signal: AbortSignal.any([deadline, AbortSignal.timeout(15000)]),
     });
     if (!response.ok) {
-      if (response.status === 403) await logFeedRejection(response);
+      if (response.status === 429) {
+        const now = Date.now();
+        const retryAfter = parseRetryAfter(response.headers.get('retry-after'), now);
+        const expiresAt = now + (retryAfter ?? defaultRateLimitCooldownMs);
+        rateLimitCooldowns.set(cacheKey, {
+          expiresAt,
+        });
+        sharedRateLimitCooldownExpiresAt = Math.max(sharedRateLimitCooldownExpiresAt, expiresAt);
+      }
+      if (response.status === 403 || response.status === 429) await logFeedRejection(response);
       throw new Error(`Mandi feed HTTP ${response.status}`);
     }
     const data = await response.json();
@@ -113,38 +127,122 @@ async function loadMarketPrices(state: string, district: string | null, key: str
   throw new Error('Mandi feed exceeded the page limit');
 }
 
+
+
 async function logFeedRejection(response: Response) {
   const contentType = response.headers.get('content-type') ?? '';
+  const retryAfter = parseRetryAfter(
+    response.headers.get('retry-after'),
+    Date.now(),
+  );
+
+  const rateLimitHeaders = Array.from(response.headers.keys()).filter(name =>
+    name === 'retry-after' ||
+    /(^|-)rate-?limit(?:-|$)/.test(name) ||
+    /(^|-)ratelimit(?:-|$)/.test(name),
+  );
+
   const reader = response.body?.getReader();
   const sample = (await reader?.read().catch(() => undefined))?.value;
   void reader?.cancel().catch(() => {});
-  const message = new TextDecoder().decode(sample?.subarray(0, 4096)).toLowerCase();
+
+  const body = new TextDecoder()
+    .decode(sample?.subarray(0, 4096))
+    .toLowerCase();
+
+  const titleMatch = body.match(/<title[^>]*>([^<]{1,160})<\/title>/i);
+
   console.warn('Mandi feed rejected request', {
     status: response.status,
-    contentType: contentType.includes('json') ? 'json' : contentType.includes('html') ? 'html' : 'other',
+    contentType: contentType.includes('json')
+      ? 'json'
+      : contentType.includes('html')
+        ? 'html'
+        : 'other',
+    server: response.headers.get('server')?.slice(0, 100) ?? null,
+    via: response.headers.get('via')?.slice(0, 160) ?? null,
+    requestId:
+      response.headers.get('x-request-id')?.slice(0, 120) ??
+      response.headers.get('request-id')?.slice(0, 120) ??
+      null,
+    htmlTitle: titleMatch?.[1]?.replace(/\s+/g, ' ').slice(0, 160) ?? null,
+    bodyFingerprint: await crypto.subtle
+      .digest('SHA-256', new TextEncoder().encode(body))
+      .then(hash =>
+        Array.from(new Uint8Array(hash))
+          .map(byte => byte.toString(16).padStart(2, '0'))
+          .join('')
+          .slice(0, 24),
+      ),
+    retryAfterPresent: response.headers.has('retry-after'),
+    ...(retryAfter === null ? {} : { retryAfterSeconds: retryAfter / 1000 }),
+    rateLimitHeaders,
     cloudflare: response.headers.has('cf-ray'),
-    akamai: response.headers.has('akamai-grn') || message.includes('errors.edgesuite.net'),
-    authenticationError: /invalid api.key|api.key.{0,40}(invalid|expired|missing)/.test(message),
-    ipRestriction: /ip address.{0,60}(blocked|denied|not allowed|not authorized)/.test(message),
-    rateLimit: /rate limit|too many requests|quota exceeded/.test(message),
+    akamai:
+      response.headers.has('akamai-grn') ||
+      body.includes('errors.edgesuite.net'),
+    authenticationError:
+      /invalid api.key|api.key.{0,40}(invalid|expired|missing)/.test(body),
+    ipRestriction:
+      /ip address.{0,60}(blocked|denied|not allowed|not authorized)/.test(body),
+    quotaOrRateLimit:
+      /rate.?limit|too many requests|quota|throttl/.test(body),
   });
+}
+
+
+function parseRetryAfter(value: string | null, now: number): number | null {
+  if (!value || value.length > 128) return null;
+
+  let delayMs: number;
+  if (/^\d+$/.test(value.trim())) {
+    delayMs = Number(value.trim()) * 1000;
+  } else {
+    const retryAt = Date.parse(value);
+    if (!Number.isFinite(retryAt) || retryAt <= now) return null;
+    delayMs = retryAt - now;
+  }
+
+  if (!Number.isFinite(delayMs) || delayMs < 0) return null;
+  return Math.min(maxRateLimitCooldownMs, Math.max(1000, delayMs));
+}
+
+function cleanExpiredEntries(now: number) {
+  for (const [key, value] of marketCache) {
+    if (value.expiresAt <= now) marketCache.delete(key);
+  }
+  for (const [key, value] of rateLimitCooldowns) {
+    if (value.expiresAt <= now) rateLimitCooldowns.delete(key);
+  }
+  if (sharedRateLimitCooldownExpiresAt <= now) sharedRateLimitCooldownExpiresAt = 0;
 }
 
 export function getMarketPrices(state: string, district: string | null, key: string) {
   const cacheKey = JSON.stringify([state, district]);
   const now = Date.now();
+  cleanExpiredEntries(now);
   const cached = marketCache.get(cacheKey);
   if (cached && cached.expiresAt > now) return cached.records;
 
   marketCache.delete(cacheKey);
+  if (sharedRateLimitCooldownExpiresAt > now) return Promise.reject(new Error('Mandi feed HTTP 429'));
+
+  const cooldown = rateLimitCooldowns.get(cacheKey);
+  if (cooldown && cooldown.expiresAt > now) return Promise.reject(new Error('Mandi feed HTTP 429'));
+  rateLimitCooldowns.delete(cacheKey);
+
   if (marketCache.size >= 256) {
     const oldest = marketCache.keys().next().value;
     if (oldest !== undefined) marketCache.delete(oldest);
   }
-  const records = loadMarketPrices(state, district, key).catch(error => {
+  if (rateLimitCooldowns.size >= 256) {
+    const oldest = rateLimitCooldowns.keys().next().value;
+    if (oldest !== undefined) rateLimitCooldowns.delete(oldest);
+  }
+  const records = loadMarketPrices(state, district, key, cacheKey).catch(error => {
     if (marketCache.get(cacheKey)?.records === records) marketCache.delete(cacheKey);
     throw error;
   });
-  marketCache.set(cacheKey, { records, expiresAt: now + 60 * 60 * 1000 });
+  marketCache.set(cacheKey, { records, expiresAt: now + successfulCacheTtlMs });
   return records;
 }
