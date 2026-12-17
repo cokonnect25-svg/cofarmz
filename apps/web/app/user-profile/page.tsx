@@ -1529,7 +1529,7 @@ const fetchFollowersCounts = async () => {
                           return quote ? (
                             <div className="mt-1 w-full min-w-0 rounded-md bg-green-100 px-2.5 py-2 text-green-900 sm:px-3">
                               <p className="font-semibold">Mandi prices</p>
-                              <p className="mb-1 text-[11px] font-semibold text-green-800 sm:text-xs">₹/quintal</p>
+                              <p className="mb-1 text-[11px] font-semibold text-green-800 sm:text-xs">Prices per quintal · equivalent per kg shown below</p>
                               <dl className="grid grid-cols-3 gap-1.5 sm:gap-2">
                                 {([
                                   ['Minimum', quote.minPrice],
@@ -1540,6 +1540,7 @@ const fetchFollowersCounts = async () => {
                                   return <div key={label} className="min-w-0 rounded bg-white/60 px-1.5 py-1 sm:px-2">
                                     <dt className="text-[10px] leading-tight text-green-800 sm:text-xs">{label}</dt>
                                     <dd className="break-words text-xs font-bold leading-tight tabular-nums sm:text-sm">{available ? `₹${value.toLocaleString('en-IN')}` : 'Unavailable'}</dd>
+                                    {available && <dd className="mt-0.5 break-words text-[10px] font-medium leading-tight tabular-nums text-green-800 sm:text-xs">₹{(value / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}/kg</dd>}
                                   </div>;
                                 })}
                               </dl>
