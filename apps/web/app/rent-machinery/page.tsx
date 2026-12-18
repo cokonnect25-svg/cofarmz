@@ -614,7 +614,7 @@ const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 
             {/* Description */}
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-2 ml-1">Description</label>
+              <label className="block text-xs font-bold text-gray-700 mb-2 ml-1">Descriptions</label>
               <textarea
                 rows={3}
                 name="description"
