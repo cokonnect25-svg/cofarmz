@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { MapPin, Package, Search, Store, X, User } from 'lucide-react';
+import { MapPin, Package, Search, Store, X, User, Sprout, BadgeCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getApiUrl } from '@/lib/api';
 import UserAvatar from '@/app/components/UserAvatar';
@@ -21,14 +21,32 @@ type Product = {
   seller_image: string | null;
 };
 
+type CropListing = {
+  id: number;
+  user_id: string;
+  crop_name: string;
+  image_url: string | null;
+  grade: string | null;
+  quantity: number | string;
+  unit: string;
+  comment: string | null;
+  seller_name: string | null;
+  seller_location: string | null;
+  seller_image: string | null;
+};
+
 const displayUnit = (unit: string) => unit === 'litre' ? 'L' : unit;
 
 export default function ProductsPage() {
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
+  const [cropListings, setCropListings] = useState<CropListing[]>([]);
+  const [activeTab, setActiveTab] = useState<'products' | 'crops'>('products');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadingCrops, setLoadingCrops] = useState(false);
   const [error, setError] = useState('');
+  const [cropError, setCropError] = useState('');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   const loadProducts = useCallback(async (term = '') => {
@@ -47,10 +65,33 @@ export default function ProductsPage() {
     }
   }, []);
 
+  const loadCropListings = useCallback(async (term = '') => {
+    setLoadingCrops(true);
+    setCropError('');
+    try {
+      const suffix = term.trim() ? `?search=${encodeURIComponent(term.trim())}` : '';
+      const response = await fetch(getApiUrl(`/api/farmer-crops/marketplace${suffix}`));
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load crop listings');
+      setCropListings(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setCropError(err instanceof Error ? err.message : 'Could not load crop listings');
+    } finally {
+      setLoadingCrops(false);
+    }
+  }, []);
+
   useEffect(() => {
+    if (activeTab !== 'products') return;
     const timer = window.setTimeout(() => loadProducts(search), 300);
     return () => window.clearTimeout(timer);
-  }, [search, loadProducts]);
+  }, [search, loadProducts, activeTab]);
+
+  useEffect(() => {
+    if (activeTab !== 'crops') return;
+    const timer = window.setTimeout(() => loadCropListings(search), 300);
+    return () => window.clearTimeout(timer);
+  }, [search, loadCropListings, activeTab]);
 
   // Lock background scroll while the modal is open, and allow Escape to close it
   useEffect(() => {
@@ -71,16 +112,20 @@ export default function ProductsPage() {
     <main className="min-h-screen bg-gray-50 pb-4">
       <section className="border-b border-green-100 bg-gradient-to-br from-green-700 to-emerald-600 px-4 py-6 text-white sm:py-9">
         <div className="mx-auto max-w-6xl">
-          <div className="mb-5 flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/15"><Store className="h-6 w-6" /></span><div><h1 className="text-2xl font-black sm:text-3xl">Products</h1><p className="text-sm text-green-50">Products listed directly by farmers and buyers</p></div></div>
+          <div className="mb-5 flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/15"><Store className="h-6 w-6" /></span><div><h1 className="text-2xl font-black sm:text-3xl">Marketplace</h1><p className="text-sm text-green-50">Find farm products and fresh harvested crops</p></div></div>
+          <div className="mb-4 inline-flex rounded-2xl border border-white/20 bg-white/10 p-1" role="tablist" aria-label="Marketplace categories">
+            <button role="tab" aria-selected={activeTab === 'products'} onClick={() => { setActiveTab('products'); setSearch(''); }} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${activeTab === 'products' ? 'bg-white text-green-800 shadow' : 'text-white hover:bg-white/10'}`}><Package className="h-4 w-4" />Products</button>
+            <button role="tab" aria-selected={activeTab === 'crops'} onClick={() => { setActiveTab('crops'); setSearch(''); }} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${activeTab === 'crops' ? 'bg-white text-green-800 shadow' : 'text-white hover:bg-white/10'}`}><Sprout className="h-4 w-4" />Crops</button>
+          </div>
           <label className="relative block max-w-2xl">
             <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-            <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search products, categories, sellers or locations…" className="w-full rounded-2xl border-0 bg-white py-3.5 pl-12 pr-11 text-sm font-medium text-gray-900 shadow-lg outline-none ring-green-300 focus:ring-4" />
+            <input value={search} onChange={event => setSearch(event.target.value)} placeholder={activeTab === 'products' ? 'Search products, categories, sellers or locations…' : 'Search crops, farmers or locations…'} className="w-full rounded-2xl border-0 bg-white py-3.5 pl-12 pr-11 text-sm font-medium text-gray-900 shadow-lg outline-none ring-green-300 focus:ring-4" />
             {search && <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-gray-400 hover:bg-gray-100" aria-label="Clear search"><X className="h-4 w-4" /></button>}
           </label>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl p-3 sm:p-6">
+      {activeTab === 'products' ? <section className="mx-auto max-w-6xl p-3 sm:p-6">
         {!loading && !error && <p className="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">{products.length} product{products.length === 1 ? '' : 's'} found</p>}
         {error ? <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">{error}<button onClick={() => loadProducts(search)} className="ml-2 font-bold underline">Try again</button></div>
         : loading ? <div className="grid grid-cols-2 gap-3 sm:gap-5">{[1,2,3,4].map(item => <div key={item} className="overflow-hidden rounded-2xl bg-white"><div className="aspect-square animate-pulse bg-gray-200" /><div className="space-y-2 p-3"><div className="h-4 w-3/4 animate-pulse rounded bg-gray-200" /><div className="h-3 w-1/2 animate-pulse rounded bg-gray-100" /></div></div>)}</div>
@@ -111,7 +156,29 @@ export default function ProductsPage() {
             </article>
           ))}
         </div>}
-      </section>
+      </section> : <section className="mx-auto max-w-6xl p-3 sm:p-6">
+        {!loadingCrops && !cropError && <p className="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">{cropListings.length} crop batch{cropListings.length === 1 ? '' : 'es'} available</p>}
+        {cropError ? <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">{cropError}<button onClick={() => loadCropListings(search)} className="ml-2 font-bold underline">Try again</button></div>
+        : loadingCrops ? <div className="grid grid-cols-2 gap-3 sm:gap-5">{[1,2,3,4].map(item => <div key={item} className="overflow-hidden rounded-2xl bg-white"><div className="aspect-square animate-pulse bg-gray-200" /><div className="space-y-2 p-3"><div className="h-4 w-3/4 animate-pulse rounded bg-gray-200" /><div className="h-3 w-1/2 animate-pulse rounded bg-gray-100" /></div></div>)}</div>
+        : cropListings.length === 0 ? <div className="rounded-3xl border border-dashed border-gray-300 bg-white px-5 py-16 text-center"><Sprout className="mx-auto mb-3 h-12 w-12 text-green-200" /><h2 className="text-lg font-black text-gray-900">No harvested crops found</h2><p className="mt-1 text-sm text-gray-500">{search ? 'Try another crop, farmer or location.' : 'Farmers’ harvested crop batches will appear here when listed.'}</p></div>
+        : <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          {cropListings.map(crop => (
+            <article key={crop.id} className="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              <div className="relative aspect-square bg-green-50">{crop.image_url ? <img src={crop.image_url} alt={crop.crop_name} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Sprout className="h-12 w-12 text-green-200" /></div>}<span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-green-800 shadow-sm"><BadgeCheck className="h-3.5 w-3.5" />Harvested</span></div>
+              <div className="p-3 sm:p-4">
+                {crop.grade && <p className="mb-1 truncate text-[10px] font-black uppercase tracking-wide text-green-700">Grade {crop.grade}</p>}
+                <h2 className="truncate text-sm font-black text-gray-900 sm:text-base">{crop.crop_name}</h2>
+                <p className="mt-1 text-base font-black text-green-700 sm:text-lg">{Number(crop.quantity).toLocaleString('en-IN')} <span className="text-[10px] font-semibold text-gray-500">{displayUnit(crop.unit)} available</span></p>
+                {crop.comment && <p className="mt-2 line-clamp-3 break-words text-xs leading-relaxed text-gray-600">{crop.comment}</p>}
+                <button onClick={() => router.push(`/farmer-profile?id=${crop.user_id}`)} className="mt-3 flex w-full min-w-0 items-center gap-2 border-t border-gray-100 pt-3 text-left">
+                  <UserAvatar image={crop.seller_image || ''} name={crop.seller_name || 'Farmer'} size={28} />
+                  <span className="min-w-0"><span className="block truncate text-[11px] font-bold text-gray-800">{crop.seller_name || 'Farmer'}</span>{crop.seller_location && <span className="flex items-center gap-0.5 truncate text-[9px] text-gray-500"><MapPin className="h-2.5 w-2.5 flex-shrink-0" />{crop.seller_location}</span>}</span>
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>}
+      </section>}
 
       {/* Product detail modal */}
       {selectedProduct && (

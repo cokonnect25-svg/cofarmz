@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { getApiUrl } from '@/lib/api';
+import { fpoFetch } from '@/lib/fpo-fetch';
 
 export default function AuthCallbackPage() {
   const { user, loading, isAuthenticated } = useAuth();
@@ -13,6 +14,16 @@ export default function AuthCallbackPage() {
       if (loading) return;
 
       if (isAuthenticated && user?.id) {
+        const referralCode = localStorage.getItem('cofarmz_referral_code');
+        if (referralCode) {
+          const referralResponse = await fpoFetch('/api/referrals', {
+            method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: referralCode }),
+          }).catch(() => null);
+          if (referralResponse?.ok || referralResponse?.status === 403 || referralResponse?.status === 404) {
+            localStorage.removeItem('cofarmz_referral_code');
+          }
+        }
         // Clean up any leftover pendingGoogleRole from older flow
         localStorage.removeItem('pendingGoogleRole');
 

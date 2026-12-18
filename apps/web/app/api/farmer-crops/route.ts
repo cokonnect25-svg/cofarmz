@@ -25,6 +25,12 @@ async function ensureSchema() {
     image_url TEXT,
     grade VARCHAR(10),
     certification_type VARCHAR(50) DEFAULT NULL,
+    is_harvested BOOLEAN NOT NULL DEFAULT false,
+    is_marketplace_listed BOOLEAN NOT NULL DEFAULT false,
+    is_marketplace_sold BOOLEAN NOT NULL DEFAULT false,
+    marketplace_quantity NUMERIC(12, 2),
+    marketplace_unit VARCHAR(20),
+    marketplace_comment TEXT,
     created_at TIMESTAMP DEFAULT NOW()
   )`.catch(() => {});
 
@@ -34,6 +40,12 @@ async function ensureSchema() {
   await sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS image_url TEXT`.catch(() => {});
   await sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS grade VARCHAR(10)`.catch(() => {});
   await sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS certification_type VARCHAR(50) DEFAULT NULL`.catch(() => {});
+  await sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS is_harvested BOOLEAN NOT NULL DEFAULT false`.catch(() => {});
+  await sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS is_marketplace_listed BOOLEAN NOT NULL DEFAULT false`.catch(() => {});
+  await sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS is_marketplace_sold BOOLEAN NOT NULL DEFAULT false`.catch(() => {});
+  await sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS marketplace_quantity NUMERIC(12, 2)`.catch(() => {});
+  await sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS marketplace_unit VARCHAR(20)`.catch(() => {});
+  await sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS marketplace_comment TEXT`.catch(() => {});
   await sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS comment TEXT`;
   await sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS cultivated_acres NUMERIC`;
   await sql`ALTER TABLE crops DROP CONSTRAINT IF EXISTS crops_crop_type_check`.catch(() => {});
@@ -55,7 +67,11 @@ export async function GET(request: Request) {
       SELECT
         id, crop_name, expertise_level,
         expected_yield_date, expected_yield_quantity, expected_yield_quantity_uom,
-        is_crop_waste, crop_type, certification_type, certificate_url, image_url, grade, comment, cultivated_acres, created_at
+        is_crop_waste, crop_type, certification_type, certificate_url, image_url, grade, comment, cultivated_acres, created_at,
+        COALESCE(is_harvested, false) AS is_harvested,
+        COALESCE(is_marketplace_listed, false) AS is_marketplace_listed,
+        COALESCE(is_marketplace_sold, false) AS is_marketplace_sold,
+        marketplace_quantity, marketplace_unit, marketplace_comment
       FROM crops
       WHERE user_id = ${userId}
       ORDER BY created_at DESC
@@ -114,7 +130,8 @@ export async function POST(request: Request) {
       INSERT INTO crops (
         user_id, crop_name, expertise_level,
         expected_yield_date, expected_yield_quantity, expected_yield_quantity_uom,
-        crop_type, is_crop_waste, certificate_url, image_url, grade, certification_type, comment, cultivated_acres
+        crop_type, is_crop_waste, certificate_url, image_url, grade, certification_type, comment, cultivated_acres,
+        is_marketplace_sold
       )
       VALUES (
         ${user_id},
@@ -130,7 +147,9 @@ export async function POST(request: Request) {
         ${grade || null},
         ${certification_type},
         ${profileFields.comment},
-        ${profileFields.cultivated_acres}
+        ${profileFields.cultivated_acres},
+        (${actor.role === 'farmer' && (crop_type || 'grow') === 'grow' && !is_crop_waste}
+          AND ${expected_yield_date}::date > CURRENT_DATE + INTERVAL '1 month')
       )
       RETURNING *
     `;
@@ -179,7 +198,9 @@ export async function PUT(request: Request) {
     await ensureSchema();
 
     const cropRow = await sql`
-      SELECT user_id, crop_name
+      SELECT user_id, crop_name, crop_type, COALESCE(is_crop_waste, false) AS is_crop_waste,
+             COALESCE(is_harvested, false) AS is_harvested,
+             COALESCE(is_marketplace_sold, false) AS is_marketplace_sold
       FROM crops
       WHERE id = ${parseInt(id)}
     `;
@@ -191,6 +212,15 @@ export async function PUT(request: Request) {
     const user_id = cropRow[0].user_id;
 
     if (String(user_id) !== String(actor.id)) throw new FpoError('You can only change your own crops',403);
+    if ((body.is_harvested !== undefined && typeof body.is_harvested !== 'boolean') ||
+        (body.is_marketplace_sold !== undefined && typeof body.is_marketplace_sold !== 'boolean')) {
+      throw new FpoError('Harvest and sold status must be selected as true or false');
+    }
+    if ((body.is_harvested !== undefined || body.is_marketplace_sold !== undefined) && actor.role !== 'farmer') {
+      throw new FpoError('Only farmers can update harvested and sold crop status', 403);
+    }
+    const nextHarvested = body.is_harvested ?? cropRow[0].is_harvested;
+    const nextSold = body.is_marketplace_sold ?? cropRow[0].is_marketplace_sold;
     let profileFields;
     try { profileFields = validateCropProfileFields(body, actor.role); }
     catch (e) { throw new FpoError(e instanceof Error ? e.message : 'Invalid crop details'); }
@@ -220,6 +250,13 @@ export async function PUT(request: Request) {
         image_url             = ${image_url || null},
         grade                 = ${grade || null},
         certification_type    = ${certification_type},
+        is_harvested          = ${nextHarvested},
+        is_marketplace_sold   = (${nextSold} OR ${actor.role === 'farmer' && cropRow[0].crop_type === 'grow' && !cropRow[0].is_crop_waste}
+          AND ${expected_yield_date}::date > CURRENT_DATE + INTERVAL '1 month'),
+        is_marketplace_listed = CASE WHEN NOT ${nextHarvested} OR ${nextSold}
+          OR (${actor.role === 'farmer' && cropRow[0].crop_type === 'grow' && !cropRow[0].is_crop_waste}
+            AND ${expected_yield_date}::date > CURRENT_DATE + INTERVAL '1 month')
+          THEN false ELSE is_marketplace_listed END,
         comment               = ${body.comment === undefined ? sql`comment` : profileFields.comment},
         cultivated_acres      = ${body.cultivated_acres === undefined ? sql`cultivated_acres` : profileFields.cultivated_acres}
       WHERE id = ${parseInt(id)}

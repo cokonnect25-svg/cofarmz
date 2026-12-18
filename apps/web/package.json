@@ -23,7 +23,8 @@
     "remind:yield": "node scripts/crop-yield-reminders.cjs",
     "remind:yield:once": "node scripts/crop-yield-reminders.cjs --once",
     "test:whatsapp": "node tests/whatsapp.cjs",
-    "test:market-prices": "node --test tests/market-prices.cjs"
+    "test:market-prices": "node --test tests/market-prices.cjs",
+    "test:referrals": "node --test tests/referrals.cjs"
   },
   "dependencies": {
     "20": "^3.1.9",

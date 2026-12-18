@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { authClient } from '@/lib/auth-client';
+import { fpoFetch } from '@/lib/fpo-fetch';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -28,7 +29,11 @@ export default function SignupPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    setMounted(true);
+    const code = new URLSearchParams(window.location.search).get('ref')?.trim().toUpperCase();
+    if (code && /^[A-F0-9]{10}$/.test(code)) localStorage.setItem('cofarmz_referral_code', code);
+  }, []);
 
   // useEffect removed to avoid double-redirection conflict with manual sign-up flow
 
@@ -54,6 +59,16 @@ export default function SignupPage() {
     setIsLoading(true);
     try {
       await signUp(email, password, name, userType, supplierTypes, {state,district,taluk_id:taluk || null});
+      const referralCode = localStorage.getItem('cofarmz_referral_code');
+      if (referralCode) {
+        const referralResponse = await fpoFetch('/api/referrals', {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: referralCode }),
+        }).catch(() => null);
+        if (referralResponse?.ok || referralResponse?.status === 403 || referralResponse?.status === 404) {
+          localStorage.removeItem('cofarmz_referral_code');
+        }
+      }
       // Redirect to select-role which shows full Terms & Conditions and lets user pick their role
       window.location.replace('/select-role');
     } catch (err: any) {

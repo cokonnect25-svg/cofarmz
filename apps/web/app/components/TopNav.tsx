@@ -184,7 +184,7 @@ const handleOpenNotifPanel = () => {
 
   const navLinks = [
     { href: '/', label: 'Home', icon: 'ph-house' },
-    { href: '/products', label: 'Products', icon: 'ph-storefront' },
+    { href: '/products', label: 'Marketplace', icon: 'ph-storefront' },
     { href: '/machinery-list', label: 'Fleets', icon: 'ph-tractor' },
     { href: '/reels', label: 'Farm Tales', icon: 'ph-video' },
     { href: '/nearby-farmers', label: 'Farmers & Buyers', icon: 'ph-users' },

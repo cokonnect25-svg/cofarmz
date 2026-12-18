@@ -15,7 +15,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
-import { MapPin, ChevronUp, LogOut, X, MessageCircle, MapPinIcon, Heart, Send, Trash2, Star, Share2 } from 'lucide-react';
+import { MapPin, ChevronUp, LogOut, X, MessageCircle, MapPinIcon, Heart, Send, Trash2, Star, Share2, BadgeCheck } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import InAppCall from '@/app/components/InAppCall';
 import { getApiUrl } from '@/lib/api';
@@ -36,6 +36,7 @@ import { buildOpenUrl } from '@/lib/deep-link';
 import UserAvatar from '@/app/components/UserAvatar';
 import LinkifiedText from '@/app/components/LinkifiedText';
 import WhatsAppPreferences from '@/app/components/WhatsAppPreferences';
+import ReferralRewardsPanel from '@/components/ReferralRewardsPanel';
 
 const MapPicker = dynamic(() => import('@/app/components/MapPicker'), { ssr: false });
 
@@ -55,6 +56,12 @@ interface FarmerCrop {
   grade: string | null;
   created_at: string;
   certification_type: string | null;
+  is_harvested?: boolean;
+  is_marketplace_listed?: boolean;
+  is_marketplace_sold?: boolean;
+  marketplace_quantity?: number | string | null;
+  marketplace_unit?: string | null;
+  marketplace_comment?: string | null;
 }
 
 const COMMON_CROPS = [
@@ -495,10 +502,15 @@ const [processingFollow, setProcessingFollow] = useState<string | null>(null);
     crop_name: '', comment: '', cultivated_acres: '', expertise_level: 'Beginner',
     expected_yield_date: '', expected_yield_quantity: '', expected_yield_quantity_uom: 'kg',
     is_crop_waste: false, certificate_url: '', image_url: '', grade: '',certification_type: null as string | null,
+    is_harvested: false, is_marketplace_sold: false,
   });
   const [editCropSuggestions, setEditCropSuggestions] = useState<string[]>([]);
   const [showEditCropSuggestions, setShowEditCropSuggestions] = useState(false);
   const [savingCrop, setSavingCrop] = useState(false);
+  const [marketplaceCrop, setMarketplaceCrop] = useState<FarmerCrop | null>(null);
+  const [marketplaceDraft, setMarketplaceDraft] = useState({ quantity: '', unit: 'kg', comment: '' });
+  const [savingMarketplace, setSavingMarketplace] = useState(false);
+  const [marketplaceError, setMarketplaceError] = useState('');
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [showImagePreview, setShowImagePreview] = useState(false);
   const [showProfileImageModal, setShowProfileImageModal] = useState(false);
@@ -926,6 +938,8 @@ const fetchFollowersCounts = async () => {
       image_url: crop.image_url || '',
       certification_type: crop.certification_type || null,
       grade: crop.grade || '',
+      is_harvested: crop.is_harvested === true,
+      is_marketplace_sold: crop.is_marketplace_sold === true,
     });
     setEditCropSuggestions([]); setShowEditCropSuggestions(false);
     setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 0);
@@ -970,6 +984,10 @@ const fetchFollowersCounts = async () => {
           image_url: editCropForm.image_url || null,
           certification_type: canUseFarmerCropFields ? (editCropForm.certification_type || null) : null,
           grade: editCropForm.grade || null,
+          ...(userRole === 'farmer' ? {
+            is_harvested: editCropForm.is_harvested,
+            is_marketplace_sold: editCropForm.is_marketplace_sold,
+          } : {}),
         }),
       });
       const data = await response.json();
@@ -985,6 +1003,86 @@ const fetchFollowersCounts = async () => {
       alert(`Error updating crop: ${error.message}`);
     } finally {
       setSavingCrop(false);
+    }
+  };
+
+  const patchCropMarketplace = async (crop: FarmerCrop, changes: Record<string, unknown>) => {
+    const response = await fpoFetch('/api/farmer-crops/marketplace', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cropId: crop.id, ...changes }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not update marketplace status');
+    const updated: FarmerCrop = {
+      ...crop,
+      is_harvested: data.is_harvested === true,
+      is_marketplace_sold: data.is_marketplace_sold === true,
+      is_marketplace_listed: data.is_marketplace_listed === true,
+      marketplace_quantity: data.marketplace_quantity,
+      marketplace_unit: data.marketplace_unit,
+      marketplace_comment: data.marketplace_comment,
+    };
+    setFarmerCrops(current => current.map(item => item.id === crop.id ? updated : item));
+    setSelectedCrop(current => current?.id === crop.id ? updated : current);
+    setEditingCrop(current => current?.id === crop.id ? updated : current);
+    return updated;
+  };
+
+  const handleHarvestToggle = async (crop: FarmerCrop) => {
+    if (crop.is_marketplace_sold) {
+      alert('This batch is marked sold. Edit the crop and clear Sold batch first.');
+      return;
+    }
+    try {
+      await patchCropMarketplace(crop, { is_harvested: !crop.is_harvested });
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Could not update harvested status');
+    }
+  };
+
+  const openMarketplaceCrop = (crop: FarmerCrop) => {
+    if (!crop.is_harvested || crop.is_marketplace_sold) return;
+    setMarketplaceCrop(crop);
+    setMarketplaceDraft({
+      quantity: String(crop.marketplace_quantity ?? crop.expected_yield_quantity ?? ''),
+      unit: crop.marketplace_unit || crop.expected_yield_quantity_uom || 'kg',
+      comment: crop.marketplace_comment || '',
+    });
+    setMarketplaceError('');
+  };
+
+  const saveMarketplaceCrop = async () => {
+    if (!marketplaceCrop || savingMarketplace) return;
+    setSavingMarketplace(true);
+    setMarketplaceError('');
+    try {
+      await patchCropMarketplace(marketplaceCrop, {
+        is_marketplace_listed: true,
+        quantity: Number(marketplaceDraft.quantity),
+        unit: marketplaceDraft.unit,
+        comment: marketplaceDraft.comment.trim(),
+      });
+      setMarketplaceCrop(null);
+      await fetchUserCrops();
+    } catch (error) {
+      setMarketplaceError(error instanceof Error ? error.message : 'Could not list this crop');
+    } finally {
+      setSavingMarketplace(false);
+    }
+  };
+
+  const removeMarketplaceCrop = async () => {
+    if (!marketplaceCrop || savingMarketplace) return;
+    setSavingMarketplace(true);
+    setMarketplaceError('');
+    try {
+      await patchCropMarketplace(marketplaceCrop, { is_marketplace_listed: false });
+      setMarketplaceCrop(null);
+      await fetchUserCrops();
+    } catch (error) {
+      setMarketplaceError(error instanceof Error ? error.message : 'Could not remove this listing');
+    } finally {
+      setSavingMarketplace(false);
     }
   };
 
@@ -1299,6 +1397,7 @@ const fetchFollowersCounts = async () => {
           </div>
           <div className="flex items-center gap-3 mb-2">
             <h2 className="text-xl font-bold text-gray-900">{user?.name || 'User'}</h2>
+            {profileData?.aadhaar_verified === true && <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700"><BadgeCheck className="h-4 w-4" /> Aadhaar verified</span>}
             <div className={`px-3 py-1 rounded-full ${
               userRole === 'farmer' ? 'bg-green-100' 
               : userRole === 'supplier' ? 'bg-purple-100' 
@@ -1426,6 +1525,7 @@ const fetchFollowersCounts = async () => {
             key={profileData?.phone || 'profile-phone'}
             className="mt-4 rounded-2xl border border-gray-100 bg-gray-50 p-4"
           />
+          <ReferralRewardsPanel />
 <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-4 text-center text-xs">
   <button onClick={() => router.push('/posts')} className="cursor-pointer hover:bg-green-50 p-2 rounded transition">
     <p className="font-bold text-lg text-green-700"><i className="ph-bold ph-note-pencil"></i></p>
@@ -1511,7 +1611,7 @@ const fetchFollowersCounts = async () => {
                         )}
                       </div>
                       <div className="min-w-0 flex-1"><div className="flex justify-between items-start mb-2">
-                        <h4 className="font-semibold text-sm text-gray-900">{crop.crop_name}</h4>
+                        <div className="min-w-0"><h4 className="truncate font-semibold text-sm text-gray-900">{crop.crop_name}</h4>{userRole === 'farmer' && <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${crop.is_marketplace_sold ? 'bg-gray-200 text-gray-600' : crop.is_harvested ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{crop.is_marketplace_sold ? 'Sold batch' : crop.is_harvested ? 'Harvested' : 'Growing'}</span>}</div>
                         <div className="flex gap-1">
                           <button onClick={(e) => { e.stopPropagation(); handleEditCropClick(crop); }} className="text-blue-600 hover:text-blue-700 text-xs p-1">
                             <i className="ph-bold ph-pencil text-sm"></i>
@@ -1575,6 +1675,10 @@ const fetchFollowersCounts = async () => {
                           ) : null;
                         })()}
                       </div>
+                      {userRole === 'farmer' && <div className="mt-2 flex w-full flex-wrap gap-1.5" onClick={event => event.stopPropagation()}>
+                        <button type="button" onClick={() => handleHarvestToggle(crop)} disabled={!!crop.is_marketplace_sold} className={`rounded-lg px-2.5 py-2 text-[10px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${crop.is_harvested ? 'border border-emerald-200 bg-emerald-50 text-emerald-800' : 'border border-gray-200 bg-white text-gray-700 hover:border-green-300'}`}>{crop.is_harvested ? '✓ Harvested' : 'Mark harvested'}</button>
+                        <button type="button" onClick={() => openMarketplaceCrop(crop)} disabled={!crop.is_harvested || !!crop.is_marketplace_sold} className={`min-w-0 flex-1 rounded-lg px-2.5 py-2 text-[10px] font-bold transition disabled:cursor-not-allowed ${crop.is_marketplace_sold ? 'bg-gray-200 text-gray-500' : crop.is_marketplace_listed ? 'bg-green-700 text-white hover:bg-green-800' : crop.is_harvested ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-100 text-gray-500'}`}>{crop.is_marketplace_sold ? 'Sold batch' : crop.is_marketplace_listed ? 'Manage listing' : crop.is_harvested ? 'Get into marketplace' : 'Mark harvested to list'}</button>
+                      </div>}
                     </div>
                     </div>
                   ))}</div>
@@ -1781,6 +1885,31 @@ const fetchFollowersCounts = async () => {
       )}
 
       {/* ── Add Crop Modal ── */}
+      {marketplaceCrop && (
+        <div className="app-dialog-overlay fixed inset-0 z-[10060] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" onClick={() => !savingMarketplace && setMarketplaceCrop(null)}>
+          <div className="mb-[calc(76px+env(safe-area-inset-bottom))] max-h-[calc(92dvh-76px-env(safe-area-inset-bottom))] w-full max-w-lg overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:mb-0 sm:max-h-[90vh] sm:rounded-3xl" onClick={event => event.stopPropagation()}>
+            <div className="flex items-start justify-between bg-gradient-to-r from-green-700 to-emerald-600 px-5 py-4 text-white sm:px-6">
+              <div><p className="text-[10px] font-black uppercase tracking-[0.18em] text-green-100">Harvested crop batch</p><h3 className="mt-1 text-xl font-black">{marketplaceCrop.is_marketplace_listed ? 'Manage marketplace listing' : 'Get into marketplace'}</h3><p className="mt-0.5 text-sm text-green-50">{marketplaceCrop.crop_name}</p></div>
+              <button type="button" onClick={() => setMarketplaceCrop(null)} disabled={savingMarketplace} aria-label="Close marketplace form" className="rounded-full p-2 hover:bg-white/15 disabled:opacity-50"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="max-h-[60dvh] space-y-5 overflow-y-auto p-5 sm:p-6">
+              <div className="rounded-2xl border border-green-100 bg-green-50/80 p-4"><p className="text-sm font-bold text-green-900">Share the quantity you have available</p><p className="mt-1 text-xs leading-relaxed text-green-800">You can list part of your harvest. Buyers will see the crop, quantity, your notes and your farmer profile.</p></div>
+              <div className="grid grid-cols-[1fr_8rem] gap-3">
+                <label className="text-sm font-bold text-gray-800">Available quantity *<input required type="number" inputMode="decimal" min="0.01" max="9999999999.99" step="0.01" value={marketplaceDraft.quantity} onChange={event => setMarketplaceDraft(current => ({ ...current, quantity: event.target.value }))} placeholder="Enter batch quantity" className="mt-1.5 w-full rounded-xl border border-gray-300 px-3 py-3 font-medium outline-none focus:border-green-500 focus:ring-4 focus:ring-green-100" /></label>
+                <label className="text-sm font-bold text-gray-800">Unit<select value={marketplaceDraft.unit} onChange={event => setMarketplaceDraft(current => ({ ...current, unit: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-gray-300 bg-white px-3 py-3 font-medium outline-none focus:border-green-500"><option value="kg">kg</option><option value="tons">tons</option><option value="quintals">quintals</option><option value="bags">bags</option></select></label>
+              </div>
+              <label className="block text-sm font-bold text-gray-800">Additional details <span className="font-normal text-gray-500">(optional)</span><textarea rows={4} maxLength={2000} value={marketplaceDraft.comment} onChange={event => setMarketplaceDraft(current => ({ ...current, comment: event.target.value }))} placeholder="Tell buyers about freshness, variety, quality, packing or pickup. Example: Harvested this morning, sorted and packed; pickup available near the farm." className="mt-1.5 w-full resize-y rounded-xl border border-gray-300 px-3 py-3 font-normal leading-relaxed outline-none focus:border-green-500 focus:ring-4 focus:ring-green-100" /><span className="mt-1 block text-right text-[11px] font-normal text-gray-500">{marketplaceDraft.comment.length}/2,000</span></label>
+              {marketplaceError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700">{marketplaceError}</p>}
+            </div>
+            <div className="flex gap-3 border-t border-gray-100 bg-white px-5 pt-3 sm:px-6" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
+              {marketplaceCrop.is_marketplace_listed && <button type="button" onClick={removeMarketplaceCrop} disabled={savingMarketplace} className="rounded-xl border border-red-200 px-4 py-3 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-50">Remove listing</button>}
+              <button type="button" onClick={() => setMarketplaceCrop(null)} disabled={savingMarketplace} className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-bold text-gray-700 hover:bg-gray-50">Cancel</button>
+              <button type="button" onClick={saveMarketplaceCrop} disabled={savingMarketplace || !marketplaceDraft.quantity} className="flex-1 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50">{savingMarketplace ? 'Saving…' : marketplaceCrop.is_marketplace_listed ? 'Update listing' : 'Publish batch'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showAddCropForm && canManageCrops && (
         <div className="app-dialog-overlay fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl overflow-hidden shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
@@ -1914,11 +2043,22 @@ const fetchFollowersCounts = async () => {
                 <h3 className="text-xl font-black text-gray-900 leading-none mb-1">Edit Crop Details</h3>
                 <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Update your agricultural profile</p>
               </div>
-              <button onClick={() => { setEditingCrop(null); setEditCropForm({ crop_name: '', comment: '', cultivated_acres: '', expertise_level: 'Beginner', expected_yield_date: '', expected_yield_quantity: '', expected_yield_quantity_uom: 'kg', is_crop_waste: false, certificate_url: '', image_url: '', grade: '', certification_type: null }); setEditCropSuggestions([]); setShowEditCropSuggestions(false); }} className="p-2 hover:bg-gray-100 rounded-xl transition">
+                <button onClick={() => { setEditingCrop(null); setEditCropForm({ crop_name: '', comment: '', cultivated_acres: '', expertise_level: 'Beginner', expected_yield_date: '', expected_yield_quantity: '', expected_yield_quantity_uom: 'kg', is_crop_waste: false, certificate_url: '', image_url: '', grade: '', certification_type: null, is_harvested: false, is_marketplace_sold: false }); setEditCropSuggestions([]); setShowEditCropSuggestions(false); }} className="p-2 hover:bg-gray-100 rounded-xl transition">
                 <X className="w-5 h-5 text-gray-600" />
               </button>
             </div>
             <div className="p-6 space-y-4">
+              {userRole === 'farmer' && <div className="space-y-3 rounded-2xl border border-green-100 bg-green-50/70 p-4">
+                <p className="text-xs font-black uppercase tracking-wide text-green-900">Harvest & batch status</p>
+                <label className="flex items-start gap-3 text-sm font-semibold text-gray-800">
+                  <input type="checkbox" checked={editCropForm.is_harvested} disabled={editCropForm.is_marketplace_sold} onChange={event => setEditCropForm(current => ({ ...current, is_harvested: event.target.checked }))} className="mt-0.5 h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500 disabled:opacity-50" />
+                  <span>Harvested and ready to list<span className="mt-0.5 block text-xs font-normal text-gray-500">Only harvested crops can be added to the marketplace.</span></span>
+                </label>
+                <label className="flex items-start gap-3 text-sm font-semibold text-gray-800">
+                  <input type="checkbox" checked={editCropForm.is_marketplace_sold} onChange={event => setEditCropForm(current => ({ ...current, is_marketplace_sold: event.target.checked }))} className="mt-0.5 h-4 w-4 rounded border-gray-300 text-gray-700 focus:ring-gray-500" />
+                  <span>Sold / unavailable<span className="mt-0.5 block text-xs font-normal text-gray-500">Unavailable batches are hidden from Nearby Farmers and removed from the marketplace.</span></span>
+                </label>
+              </div>}
               {(userRole === 'farmer' || userRole === 'buyer') && <label className="block text-sm font-semibold text-gray-900">Comment (optional)
                 <textarea maxLength={2000} rows={3} value={editCropForm.comment} onChange={e => setEditCropForm(p => ({ ...p, comment: e.target.value }))} placeholder={userRole === 'buyer' ? 'Tell farmers about your requirements, quality or delivery preferences' : 'Tell buyers about this crop, quality or availability'} className="mt-2 block w-full rounded-lg border border-gray-300 p-3" />
                 <span className="text-xs font-normal text-gray-500">{editCropForm.comment.length} / 2000 characters. Visible on your crop profile.</span>
@@ -2020,7 +2160,7 @@ const fetchFollowersCounts = async () => {
               ) : null}
               {/* Actions */}
               <div className="flex gap-3 pt-4">
-                <button onClick={() => { setEditingCrop(null); setEditCropForm({ crop_name: '', comment: '', cultivated_acres: '', expertise_level: 'Beginner', expected_yield_date: '', expected_yield_quantity: '', expected_yield_quantity_uom: 'kg', is_crop_waste: false, certificate_url: '', image_url: '', grade: '',certification_type: null }); setEditCropSuggestions([]); setShowEditCropSuggestions(false); }} className="flex-1 px-4 py-3 border-2 border-gray-300 text-gray-900 rounded-lg font-semibold hover:bg-gray-50 transition">Cancel</button>
+                <button onClick={() => { setEditingCrop(null); setEditCropForm({ crop_name: '', comment: '', cultivated_acres: '', expertise_level: 'Beginner', expected_yield_date: '', expected_yield_quantity: '', expected_yield_quantity_uom: 'kg', is_crop_waste: false, certificate_url: '', image_url: '', grade: '', certification_type: null, is_harvested: false, is_marketplace_sold: false }); setEditCropSuggestions([]); setShowEditCropSuggestions(false); }} className="flex-1 px-4 py-3 border-2 border-gray-300 text-gray-900 rounded-lg font-semibold hover:bg-gray-50 transition">Cancel</button>
                 <button onClick={handleSaveEditCrop} disabled={savingCrop} className="flex-1 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
                   {savingCrop ? (<><div className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin"></div><span>Saving...</span></>) : (<><i className="ph-bold ph-check text-sm"></i><span>Save Changes</span></>)}
                 </button>

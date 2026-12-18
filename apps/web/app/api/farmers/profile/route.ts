@@ -21,6 +21,7 @@ export async function GET(request: Request) {
     const farmers = await sql`
       SELECT
         u.id, u.name, u.email, u.phone, u.image, u.location, u.bio,
+        COALESCE(u.aadhaar_verified, false) AS aadhaar_verified,
         u.latitude, u.longitude,
         COALESCE(u.calling_enabled, true) as calling_enabled,
         COALESCE(u.role, r.name) as role,
@@ -219,6 +220,7 @@ export async function GET(request: Request) {
       latitude: farmer.latitude ? parseFloat(farmer.latitude) : null,
       longitude: farmer.longitude ? parseFloat(farmer.longitude) : null,
       role: farmer.role || 'buyer',
+      is_verified: farmer.aadhaar_verified === true,
       supplier_types: farmer.supplier_types || [],
       followers_count,
       following_count,
