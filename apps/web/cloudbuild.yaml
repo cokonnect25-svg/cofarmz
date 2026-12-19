@@ -5,7 +5,7 @@ steps:
     args:
       - 'build'
       - '-t'
-      - 'asia-south1-docker.pkg.dev/cofarmz-492212/cloud-run-source-deploy/cofarmz/cofarmz:$COMMIT_SHA'
+      - 'asia-south1-docker.pkg.dev/cofarmz-492212/cloud-run-source-deploy/cofarmz/cofarmz:$BUILD_ID'
       - '-t'
       - 'asia-south1-docker.pkg.dev/cofarmz-492212/cloud-run-source-deploy/cofarmz/cofarmz:latest'
       - '--build-arg'
@@ -43,7 +43,7 @@ steps:
       - 'deploy'
       - 'cofarmz'
       - '--image'
-      - 'asia-south1-docker.pkg.dev/cofarmz-492212/cloud-run-source-deploy/cofarmz/cofarmz:$COMMIT_SHA'
+      - 'asia-south1-docker.pkg.dev/cofarmz-492212/cloud-run-source-deploy/cofarmz/cofarmz:$BUILD_ID'
       - '--region'
       - 'asia-south1'
       - '--platform'
@@ -51,7 +51,7 @@ steps:
       - '--allow-unauthenticated'
 
 images:
-  - 'asia-south1-docker.pkg.dev/cofarmz-492212/cloud-run-source-deploy/cofarmz/cofarmz:$COMMIT_SHA'
+  - 'asia-south1-docker.pkg.dev/cofarmz-492212/cloud-run-source-deploy/cofarmz/cofarmz:$BUILD_ID'
   - 'asia-south1-docker.pkg.dev/cofarmz-492212/cloud-run-source-deploy/cofarmz/cofarmz:latest'
 
 options:

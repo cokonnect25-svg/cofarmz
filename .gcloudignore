@@ -1,0 +1,14 @@
+apps/web/node_modules/
+apps/web/.next/
+apps/web/.env
+apps/web/.env.*
+!apps/web/.env.example
+apps/web/.gitignore
+apps/web/android/
+apps/web/out/
+apps/web/release-key.jks
+apps/web/*.log
+apps/web/.fpo-*/
+apps/web/tsconfig.tsbuildinfo
+apps/web/tmp/
+.git/
