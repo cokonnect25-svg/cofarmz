@@ -97,7 +97,7 @@ const handleSelectRole = async (role: 'farmer' | 'buyer' | 'supplier' | 'fpo') =
 
         <div className="px-6 py-5">
 
-          <DistrictSelect state={state} district={district} onChange={(s,d)=>{setState(s);setDistrict(d);setTaluk('');}}/><TalukSelect state={state} district={district} value={taluk} onChange={setTaluk}/>
+          <p className="text-sm text-gray-600 mb-4">Choose the role that best describes how you’ll use CoFarmz.</p>
           {/* Terms & Conditions */}
           <div className="bg-gray-50 rounded-2xl p-4 mb-4 border border-gray-100">
             <p className="text-xs font-black text-gray-700 uppercase tracking-widest mb-3">Terms & Conditions</p>
@@ -165,6 +165,10 @@ const handleSelectRole = async (role: 'farmer' | 'buyer' | 'supplier' | 'fpo') =
               <div>
                 <p className="font-black text-gray-900">Farmer</p>
                 <p className="text-gray-500 text-xs mt-0.5">Sell crops, rent machinery & connect with buyers</p>
+                <div className="mt-3" onClick={e => e.stopPropagation()}>
+                  <DistrictSelect state={state} district={district} onChange={(s,d)=>{setState(s);setDistrict(d);setTaluk('');}} />
+                  <TalukSelect state={state} district={district} value={taluk} onChange={setTaluk} />
+                </div>
               </div>
               {agreed && <i className="ph-bold ph-arrow-right text-green-500 text-lg ml-auto"></i>}
             </button>

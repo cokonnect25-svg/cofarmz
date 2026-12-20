@@ -69,8 +69,8 @@ export default function SignupPage() {
           localStorage.removeItem('cofarmz_referral_code');
         }
       }
-      // Redirect to select-role which shows full Terms & Conditions and lets user pick their role
-      window.location.replace('/select-role');
+      // signUp persists and confirms the selected role before resolving.
+      window.location.replace('/');
     } catch (err: any) {
       const msg = err.message || '';
       if (msg.toLowerCase().includes('already') || msg.toLowerCase().includes('exist')) {
