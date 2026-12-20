@@ -69,7 +69,8 @@ export default function SignupPage() {
           localStorage.removeItem('cofarmz_referral_code');
         }
       }
-      // signUp persists and confirms the selected role before resolving.
+      // Open the existing welcome and terms popup after the home page loads.
+      sessionStorage.setItem('cofarmz_show_signup_acknowledgement', '1');
       window.location.replace('/');
     } catch (err: any) {
       const msg = err.message || '';

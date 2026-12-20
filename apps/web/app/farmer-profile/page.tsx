@@ -40,7 +40,7 @@ interface FarmerProfile {
   email: string;
   image: string;
   location: string;
-  role: 'farmer' | 'buyer' | 'supplier';
+  role: 'farmer' | 'buyer' | 'supplier' | 'fpo';
   bio?: string;
   followers_count: number;
   following_count: number;
@@ -187,6 +187,17 @@ const ROLE_CONFIG = {
     accentLight: 'bg-amber-50',
     border: 'border-amber-200',
     tag: 'bg-amber-100 text-amber-700',
+  },
+  fpo: {
+    label: 'FPO',
+    icon: Users,
+    gradient: 'from-teal-500 to-cyan-600',
+    badge: 'bg-teal-100 text-teal-700',
+    accent: 'text-teal-600',
+    accentBg: 'bg-teal-600',
+    accentLight: 'bg-teal-50',
+    border: 'border-teal-200',
+    tag: 'bg-teal-100 text-teal-700',
   },
 };
 

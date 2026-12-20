@@ -20,13 +20,16 @@ export default function LocationPermissionPopup() {
   const [error, setError] = useState('');
   const [showMap, setShowMap] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState<{ lat: number; lng: number; name: string } | null>(null);
+  const [dismissed, setDismissed] = useState(false);
 
   const hideNav = ['/login', '/signup', '/forgot-password', '/reset-password', '/select-role', '/auth-callback'].includes(pathname);
 
   useEffect(() => {
     if (!isAuthenticated || !user?.id || hideNav) return;
 
-    // Always check DB — show popup if no lat/lon saved, regardless of localStorage
+    if (sessionStorage.getItem(`cofarmz_location_prompt_dismissed:${user.id}`) === '1') return;
+
+    // Prompt once per session when no location is saved.
     const checkAndShow = async () => {
       try {
         const res = await fetch(getApiUrl(`/api/farmers/profile?farmerId=${user.id}`), {
@@ -34,8 +37,10 @@ export default function LocationPermissionPopup() {
         });
         if (res.ok) {
           const data = await res.json();
-          const hasLocation = data.latitude && data.longitude &&
-            parseFloat(data.latitude) !== 0 && parseFloat(data.longitude) !== 0;
+          const latitude = Number(data.latitude);
+          const longitude = Number(data.longitude);
+          const hasLocation = Number.isFinite(latitude) && Number.isFinite(longitude) &&
+            (latitude !== 0 || longitude !== 0);
           if (hasLocation) return; // already has real location — don't show
         }
       } catch {}
@@ -119,7 +124,7 @@ export default function LocationPermissionPopup() {
     }
   };
 
-  if (!show || hideNav || !isAuthenticated) return null;
+  if (!show || hideNav || !isAuthenticated || dismissed) return null;
 
   return (
     <div className="app-dialog-overlay fixed inset-0 z-[99999] flex items-end justify-center" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
@@ -158,6 +163,9 @@ export default function LocationPermissionPopup() {
               ) : (
                 <><i className="ph-bold ph-map-pin"></i> Detect My Farm Location</>
               )}
+            </button>
+            <button type="button" disabled={saving} onClick={() => { sessionStorage.setItem(`cofarmz_location_prompt_dismissed:${user!.id}`, '1'); setDismissed(true); setShow(false); }} className="w-full py-3 text-gray-500 font-semibold text-sm disabled:opacity-60">
+              Maybe later
             </button>
             <button type="button" disabled={saving} onClick={() => setShowMap(value => !value)} className="w-full py-3 border border-emerald-200 text-emerald-700 rounded-2xl font-bold text-sm disabled:opacity-60">
               {showMap ? 'Hide map' : 'Choose Farm Location on Map'}

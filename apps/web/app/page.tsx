@@ -115,6 +115,13 @@ const [expandedId, setExpandedId] = useState<string | null>(null);
  useEffect(() => {
   if (!user?.id) return;
 
+  const showSignupAcknowledgement = sessionStorage.getItem('cofarmz_show_signup_acknowledgement') === '1';
+  if (showSignupAcknowledgement) {
+    sessionStorage.removeItem('cofarmz_show_signup_acknowledgement');
+    setShowRoleModal(true);
+    setAgreedToTerms(false);
+  }
+
   const checkRole = async () => {
     try {
       const res = await fetch(getApiUrl(`/api/users/profile?userId=${user.id}`));
@@ -127,7 +134,7 @@ const [expandedId, setExpandedId] = useState<string | null>(null);
           return;
         }
 
-        if (profile.role_confirmed !== true) {
+        if (profile.role_confirmed !== true && !showSignupAcknowledgement) {
           setShowRoleModal(true);
         }
       }
@@ -151,9 +158,9 @@ const handleSelectRole = async (role: 'farmer' | 'buyer' | 'supplier' | 'fpo') =
           supplier_types: role === 'supplier' ? ['commodities', 'equipment'] : [],
         }),
       });
-      if (res.ok) {
+      if (res.ok || res.status === 403) {
         setShowRoleModal(false);
-        window.location.reload(); 
+        if (res.ok) window.location.reload();
       }
     } catch (err) {
       console.error("Error setting role:", err);
