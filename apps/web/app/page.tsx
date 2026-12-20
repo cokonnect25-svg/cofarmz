@@ -636,17 +636,17 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
       </button>
 
       {showRoleModal && (
-        <div className="app-dialog-overlay fixed inset-0 z-[100] bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-white rounded-[32px] p-8 max-w-md w-full shadow-2xl animate-in zoom-in-95 duration-200">
+        <div className="app-dialog-overlay fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-black/70 backdrop-blur-md flex items-center justify-center px-3 py-4 [padding-top:max(1rem,env(safe-area-inset-top))] [padding-bottom:max(1rem,env(safe-area-inset-bottom))] sm:px-5">
+          <div role="dialog" aria-modal="true" aria-labelledby="signup-acknowledgement-title" className="my-auto bg-white rounded-3xl sm:rounded-[32px] px-4 py-5 sm:p-7 max-w-md w-full max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain shadow-2xl animate-in zoom-in-95 duration-200">
             <div className="flex flex-col items-center text-center">
-              <div className="w-20 h-20 bg-brand-50 rounded-3xl flex items-center justify-center mb-6">
+              <div className="w-12 h-12 sm:w-16 sm:h-16 bg-brand-50 rounded-2xl flex items-center justify-center mb-3 sm:mb-4 shrink-0">
                 <i className="ph-fill ph-layout text-4xl text-brand-600"></i>
               </div>
-              <h2 className="text-2xl font-black text-gray-900 mb-2">Welcome to CoFarmz</h2>
-              <p className="text-gray-500 mb-6 leading-relaxed text-sm">To personalize your experience, please tell us how you'll be using the platform.</p>
+              <h2 id="signup-acknowledgement-title" className="text-xl sm:text-2xl font-black text-gray-900 mb-2">Welcome to CoFarmz</h2>
+              <p className="text-gray-500 mb-4 sm:mb-5 leading-relaxed text-sm">To personalize your experience, please tell us how you'll be using the platform.</p>
               
               {/* Terms & Conditions Summary */}
-              <div className="w-full bg-gray-50 rounded-2xl p-4 mb-6 text-left border border-gray-100">
+              <div className="w-full bg-gray-50 rounded-2xl p-3 sm:p-4 mb-4 sm:mb-5 text-left border border-gray-100">
                 <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">Terms of Service</p>
                 <div className="space-y-2.5">
                   <div className="flex items-start gap-2.5">
@@ -670,11 +670,11 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 w-full">
+              <div className="grid grid-cols-1 gap-2 sm:gap-3 w-full">
                 <button
                   onClick={() => agreedToTerms && handleSelectRole('farmer')}
                   disabled={roleUpdating || !agreedToTerms}
-                  className={`group relative flex items-center gap-4 p-5 rounded-2xl border-2 transition-all text-left ${agreedToTerms ? 'border-gray-100 hover:border-brand-600 hover:bg-brand-50 cursor-pointer' : 'border-gray-100 opacity-50 cursor-not-allowed'}`}
+                  className={`group relative flex items-center gap-3 sm:gap-4 p-3 sm:p-4 rounded-2xl border-2 transition-all text-left ${agreedToTerms ? 'border-gray-100 hover:border-brand-600 hover:bg-brand-50 cursor-pointer' : 'border-gray-100 opacity-50 cursor-not-allowed'}`}
                 >
                   <div className="p-3 bg-gray-50 rounded-xl group-hover:bg-white transition-colors">
                     <i className="ph-fill ph-tractor text-2xl text-gray-600 group-hover:text-brand-600"></i>
@@ -689,7 +689,7 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
                 <button
                   onClick={() => agreedToTerms && handleSelectRole('buyer')}
                   disabled={roleUpdating || !agreedToTerms}
-                  className={`group relative flex items-center gap-4 p-5 rounded-2xl border-2 transition-all text-left ${agreedToTerms ? 'border-gray-100 hover:border-brand-600 hover:bg-brand-50 cursor-pointer' : 'border-gray-100 opacity-50 cursor-not-allowed'}`}
+                  className={`group relative flex items-center gap-3 sm:gap-4 p-3 sm:p-4 rounded-2xl border-2 transition-all text-left ${agreedToTerms ? 'border-gray-100 hover:border-brand-600 hover:bg-brand-50 cursor-pointer' : 'border-gray-100 opacity-50 cursor-not-allowed'}`}
                 >
                   <div className="p-3 bg-gray-50 rounded-xl group-hover:bg-white transition-colors">
                     <i className="ph-fill ph-users text-2xl text-gray-600 group-hover:text-brand-600"></i>
@@ -704,7 +704,7 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
                 <button
                 onClick={() => agreedToTerms && handleSelectRole('supplier')}
                 disabled={roleUpdating || !agreedToTerms}
-                className={`group relative flex items-center gap-4 p-5 rounded-2xl border-2 transition-all text-left ${
+                className={`group relative flex items-center gap-3 sm:gap-4 p-3 sm:p-4 rounded-2xl border-2 transition-all text-left ${
                   agreedToTerms
                     ? 'border-gray-100 hover:border-brand-600 hover:bg-brand-50 cursor-pointer'
                     : 'border-gray-100 opacity-50 cursor-not-allowed'
@@ -724,7 +724,7 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
               <button
   onClick={() => agreedToTerms && handleSelectRole('fpo')}
   disabled={roleUpdating || !agreedToTerms}
-  className={`group relative flex items-center gap-4 p-5 rounded-2xl border-2 transition-all text-left ${
+  className={`group relative flex items-center gap-3 sm:gap-4 p-3 sm:p-4 rounded-2xl border-2 transition-all text-left ${
     agreedToTerms
       ? 'border-gray-100 hover:border-brand-600 hover:bg-brand-50 cursor-pointer'
       : 'border-gray-100 opacity-50 cursor-not-allowed'

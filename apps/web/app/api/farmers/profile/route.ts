@@ -12,13 +12,11 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Missing farmerId" }, { status: 400 });
     }
 
-    await sql`ALTER TABLE "user" ADD COLUMN IF NOT EXISTS supplier_types TEXT[] DEFAULT ARRAY[]::TEXT[]`.catch(() => {});
-    await sql`ALTER TABLE "user" ADD COLUMN IF NOT EXISTS calling_enabled BOOLEAN DEFAULT true`.catch(() => {});
-    await sql`ALTER TABLE "user" ADD COLUMN IF NOT EXISTS bio TEXT`.catch(() => {});
-    await sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS image_url TEXT`.catch(() => {});
+    // Schema setup is handled by the migration endpoint, not on profile reads.
 
     // ── Core profile ────────────────────────────────────────────────────────
-    const farmers = await sql`
+    let farmers: any[];
+    try { farmers = await sql`
       SELECT
         u.id, u.name, u.email, u.phone, u.image, u.location, u.bio,
         COALESCE(u.aadhaar_verified, false) AS aadhaar_verified,
@@ -32,7 +30,15 @@ export async function GET(request: Request) {
       LEFT JOIN roles r ON u.role_id = r.id
       WHERE u.id = ${farmerId}
       LIMIT 1
-    `;
+    `; } catch (error: any) {
+      console.error('Farmer profile core query failed:', error?.message || error);
+      farmers = await sql`
+        SELECT u.id, u.name, u.email, u.phone, u.image, u.location,
+          u.latitude, u.longitude, COALESCE(u.role, r.name) AS role
+        FROM "user" u LEFT JOIN roles r ON u.role_id = r.id
+        WHERE u.id = ${farmerId} LIMIT 1
+      `;
+    }
 
     if (!farmers || farmers.length === 0) {
       return NextResponse.json({ error: "Farmer not found" }, { status: 404 });

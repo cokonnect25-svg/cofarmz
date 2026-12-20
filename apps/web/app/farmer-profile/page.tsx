@@ -471,7 +471,8 @@ useEffect(() => {
         let err: any = {};
         try { err = ct?.includes('json') ? await res.json() : { error: `HTTP ${res.status}` }; }
         catch { err = { error: `HTTP ${res.status}` }; }
-        throw new Error(err.error || `HTTP ${res.status}`);
+        const detail = typeof err.details === 'string' ? err.details : '';
+        throw new Error([err.error || `HTTP ${res.status}`, detail].filter(Boolean).join(': '));
       }
 
       const data = await res.json();
@@ -646,6 +647,7 @@ if (Capacitor.isNativePlatform()) {
   if (error || !profile || !user) return (
     <div className="flex items-center justify-center min-h-[100dvh] flex-col gap-4">
       <p className="text-gray-500">{error || 'Profile not found'}</p>
+      {error && <button onClick={() => { setError(null); setLoading(true); void fetchProfile(); }} className="px-4 py-2 bg-green-700 text-white rounded-lg font-semibold">Try Again</button>}
       <button onClick={() => router.back()} className="px-4 py-2 bg-green-600 text-white rounded-lg font-semibold">
         Go Back
       </button>
