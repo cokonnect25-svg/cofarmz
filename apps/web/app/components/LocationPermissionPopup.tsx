@@ -26,6 +26,9 @@ export default function LocationPermissionPopup() {
 
   useEffect(() => {
     if (!isAuthenticated || !user?.id || hideNav) return;
+    // Do not open the farm-location sheet automatically. The weather widget
+    // asks for device location only after the user taps its location button.
+    return;
 
     if (sessionStorage.getItem(`cofarmz_location_prompt_dismissed:${user.id}`) === '1') return;
 
