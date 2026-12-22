@@ -119,6 +119,7 @@ interface RoleChangeRequest {
   created_at: string;
   reviewed_at?: string;
 }
+interface ReferralRow { referrer_name: string; referrer_email: string; referred_name: string; referred_email: string; referred_at: string; status: string; activity_events: number; bookings: number; }
 
 function normalizeRole(role?: string) {
   const value = (role || "unknown").trim().toLowerCase();
@@ -286,6 +287,8 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
   const [verified, setVerified] = useState<"pending" | "ok" | "denied">("pending");
+  const [referrals, setReferrals] = useState<ReferralRow[]>([]);
+  const [referralTotal, setReferralTotal] = useState(0);
 
   // Announcement state
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -328,6 +331,10 @@ export default function AdminDashboard() {
       .finally(() => setLoadingStats(false));
     fetchAnnouncements();
     fetchRoleRequests();
+    fetch(getApiUrl('/api/admin/referrals')).then(r => r.json()).then(data => {
+      setReferrals(Array.isArray(data.referrals) ? data.referrals : []);
+      setReferralTotal(Number(data.totals?.referrals || 0));
+    }).catch(console.error);
   }, [verified]);
 
   const fetchAnnouncements = () => {
@@ -1010,6 +1017,18 @@ export default function AdminDashboard() {
             )}
           </div>
         </div>
+
+        <section className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+          <div className="mb-5 flex items-start justify-between gap-3">
+            <div><h2 className="text-lg font-black text-gray-900">Referral report</h2><p className="text-xs text-gray-500 mt-1">{referralTotal} referred accounts · showing the latest 500</p></div>
+          </div>
+          <div className="overflow-x-auto rounded-xl border border-gray-100">
+            <table className="w-full min-w-[760px] text-left text-xs">
+              <thead className="bg-gray-50 text-gray-500"><tr><th className="p-3">Referrer</th><th className="p-3">Referred account</th><th className="p-3">Joined</th><th className="p-3">Status</th><th className="p-3">Activity since referral</th></tr></thead>
+              <tbody>{referrals.length ? referrals.map((row, index) => <tr key={`${row.referred_email}-${index}`} className="border-t border-gray-100 align-top"><td className="p-3"><b>{row.referrer_name}</b><div className="text-gray-500">{row.referrer_email || 'No email'}</div></td><td className="p-3"><b>{row.referred_name}</b><div className="text-gray-500">{row.referred_email || 'No email'}</div></td><td className="p-3">{formatDateTime(row.referred_at)}</td><td className="p-3">{row.status === 'rewarded' ? 'Verified' : 'Registered'}</td><td className="p-3">{row.activity_events} events · {row.bookings} bookings</td></tr>) : <tr><td colSpan={5} className="p-5 text-center text-gray-400">No referrals recorded yet</td></tr>}</tbody>
+            </table>
+          </div>
+        </section>
 
         {/* Daily Growth Chart */}
         <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">

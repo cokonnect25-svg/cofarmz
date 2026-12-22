@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import sql from '@/app/api/utils/sql';
 import { FpoError, requireActor } from '@/lib/fpo-access';
-import { awardReferralRewards } from '@/lib/referrals';
 import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -33,37 +32,15 @@ export async function GET(request: Request) {
     }
     if (!profile?.referral_code) throw new Error('Referral code could not be created');
 
-    const [totals] = await sql`
-      SELECT COALESCE(SUM(points), 0)::INTEGER AS points
-      FROM reward_points_ledger WHERE user_id = ${actor.id}
-    `;
-    const [pending] = await sql`
-      SELECT COUNT(*)::INTEGER AS count FROM referral_attributions
-      WHERE referrer_user_id = ${actor.id} AND status = 'pending_aadhaar'
-    `;
-    const referrals = await sql`
-      SELECT a.status, a.created_at, a.rewarded_at
-      FROM referral_attributions a
-      WHERE a.referrer_user_id = ${actor.id}
-      ORDER BY a.created_at DESC
-      LIMIT 100
-    `;
-    const [receivedReferral] = await sql`
-      SELECT status FROM referral_attributions WHERE referred_user_id = ${actor.id}
-    `;
     const origin = new URL(request.url).origin;
     return reply({
       code: profile.referral_code,
       link: `${origin}/signup?ref=${encodeURIComponent(profile.referral_code)}`,
-      points: Number(totals?.points || 0),
-      referrals,
-      receivedReferralStatus: receivedReferral?.status || null,
-      pendingCount: Number(pending?.count || 0),
     });
   } catch (error) {
     if (error instanceof FpoError) return reply({ error: error.message }, error.status);
     console.error('Referral summary unavailable', error instanceof Error ? error.name : 'UnknownError');
-    return reply({ error: 'Referral rewards are not available yet. Please try again later.' }, 503);
+    return reply({ error: 'Referral links are not available yet. Please try again later.' }, 503);
   }
 }
 
@@ -76,7 +53,7 @@ export async function POST(request: Request) {
 
     const result = await sql.begin(async tx => {
       const [referred] = await tx`
-        SELECT id, "createdAt", aadhaar_verified
+        SELECT id, "createdAt"
         FROM "user" WHERE id = ${actor.id} FOR UPDATE
       `;
       if (!referred) throw new FpoError('User not found', 404);
@@ -84,9 +61,7 @@ export async function POST(request: Request) {
         SELECT status FROM referral_attributions WHERE referred_user_id = ${actor.id}
       `;
       if (existing) {
-        await awardReferralRewards(tx, actor.id);
-        const [updated] = await tx`SELECT status FROM referral_attributions WHERE referred_user_id = ${actor.id}`;
-        return updated || existing;
+        return existing;
       }
 
       const createdAt = new Date(referred.createdAt).getTime();
@@ -110,14 +85,10 @@ export async function POST(request: Request) {
         return prior;
       }
 
-      if (referred.aadhaar_verified === true) {
-        await awardReferralRewards(tx, actor.id);
-        return { status: 'rewarded' };
-      }
       return attribution;
     });
 
-    return reply({ status: result.status, pointsPerUser: result.status === 'rewarded' ? 20 : 0 });
+    return reply({ status: result.status });
   } catch (error) {
     if (error instanceof FpoError) return reply({ error: error.message }, error.status);
     console.error('Referral claim failed', error instanceof Error ? error.name : 'UnknownError');
