@@ -24,9 +24,17 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const userId = params.get('userId');
   const search = params.get('search')?.trim() || '';
+  const category = params.get('category')?.trim() || '';
+  const minPrice = params.get('minPrice') || '';
+  const maxPrice = params.get('maxPrice') || '';
+  const sort = params.get('sort') || 'newest';
 
   try {
     await ensureSchema();
+    if (params.get('categoriesOnly') === '1') {
+      const categories = await sql`SELECT DISTINCT TRIM(category) AS category FROM farmer_products WHERE NULLIF(TRIM(category), '') IS NOT NULL ORDER BY category`;
+      return NextResponse.json(categories.map(row => row.category));
+    }
     const products = userId
       ? await sql`
           SELECT p.id, p.user_id, p.name, p.category, p.description, p.price, p.unit,
@@ -43,13 +51,18 @@ export async function GET(request: Request) {
                  u.name AS seller_name, u.location AS seller_location, u.image AS seller_image
           FROM farmer_products p
           LEFT JOIN "user" u ON u.id = p.user_id
-          WHERE ${search} = ''
+          WHERE (${search} = ''
              OR p.name ILIKE ${`%${search}%`}
              OR COALESCE(p.category, '') ILIKE ${`%${search}%`}
              OR COALESCE(p.description, '') ILIKE ${`%${search}%`}
              OR COALESCE(u.name, '') ILIKE ${`%${search}%`}
-             OR COALESCE(u.location, '') ILIKE ${`%${search}%`}
-          ORDER BY p.created_at DESC
+             OR COALESCE(u.location, '') ILIKE ${`%${search}%`})
+            AND (${category} = '' OR LOWER(TRIM(COALESCE(p.category, ''))) = LOWER(TRIM(${category})))
+            AND (${minPrice} = '' OR p.price >= NULLIF(${minPrice}, '')::numeric)
+            AND (${maxPrice} = '' OR p.price <= NULLIF(${maxPrice}, '')::numeric)
+          ORDER BY CASE WHEN ${sort} = 'price_asc' THEN p.price END ASC,
+                   CASE WHEN ${sort} = 'price_desc' THEN p.price END DESC,
+                   p.created_at DESC
         `;
     return NextResponse.json(products);
   } catch (error: any) {

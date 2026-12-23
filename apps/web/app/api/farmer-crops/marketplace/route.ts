@@ -18,22 +18,49 @@ export async function GET(request: Request) {
   try {
     await ensureMarketplaceSchema();
     const search = new URL(request.url).searchParams.get('search')?.trim() || '';
+    const params = new URL(request.url).searchParams;
+    const dateFrom = params.get('dateFrom') || '';
+    const dateTo = params.get('dateTo') || '';
+    const talukId = params.get('talukId') || '';
+    const state = params.get('state') || '';
+    const district = params.get('district') || '';
+    const grade = params.get('grade') || '';
+    const minQuantity = params.get('minQuantity') || '';
+    const quantityUnit = params.get('quantityUnit') || '';
+    if (params.get('gradesOnly') === '1') {
+      const grades = await sql`SELECT DISTINCT TRIM(grade) AS grade FROM crops WHERE NULLIF(TRIM(grade), '') IS NOT NULL AND COALESCE(is_marketplace_listed, false) = true AND COALESCE(is_marketplace_sold, false) = false ORDER BY grade`;
+      return NextResponse.json(grades.map(row => row.grade));
+    }
     const crops = await sql`
       SELECT c.id, c.user_id, c.crop_name, c.image_url, c.grade,
+             COALESCE(c.is_harvested, false) AS is_harvested,
              c.marketplace_quantity AS quantity, c.marketplace_unit AS unit,
-             c.marketplace_comment AS comment, c.created_at,
-             u.name AS seller_name, u.location AS seller_location, u.image AS seller_image
+             c.marketplace_comment AS comment, c.created_at, c.expected_yield_date,
+             u.name AS seller_name, u.location AS seller_location, u.image AS seller_image,
+             d.state, d.district, t.name AS taluk
       FROM crops c
       JOIN "user" u ON u.id = c.user_id
+      LEFT JOIN fpo_districts d ON d.id = u.district_id
+      LEFT JOIN fpo_taluks t ON t.id = u.taluk_id
       WHERE COALESCE(c.is_crop_waste, false) = false
         AND COALESCE(c.crop_type, 'grow') = 'grow'
-        AND COALESCE(c.is_harvested, false) = true
+        AND (COALESCE(c.is_harvested, false) = true OR c.expected_yield_date >= CURRENT_DATE)
         AND COALESCE(c.is_marketplace_listed, false) = true
         AND COALESCE(c.is_marketplace_sold, false) = false
+        AND (${dateFrom} = '' OR c.expected_yield_date >= NULLIF(${dateFrom}, '')::date)
+        AND (${dateTo} = '' OR c.expected_yield_date <= NULLIF(${dateTo}, '')::date)
+        AND (${state} = '' OR d.state = ${state})
+        AND (${district} = '' OR d.district = ${district})
+        AND (${talukId} = '' OR u.taluk_id::text = ${talukId})
+        AND (${grade} = '' OR LOWER(TRIM(COALESCE(c.grade, ''))) = LOWER(TRIM(${grade})))
+        AND (${minQuantity} = '' OR (${quantityUnit} <> '' AND c.marketplace_quantity >= NULLIF(${minQuantity}, '')::numeric))
+        AND (${quantityUnit} = '' OR LOWER(COALESCE(c.marketplace_unit, '')) = LOWER(${quantityUnit}))
         AND (${search} = '' OR c.crop_name ILIKE ${`%${search}%`}
           OR COALESCE(c.marketplace_comment, '') ILIKE ${`%${search}%`}
           OR COALESCE(u.name, '') ILIKE ${`%${search}%`}
-          OR COALESCE(u.location, '') ILIKE ${`%${search}%`})
+          OR COALESCE(u.location, '') ILIKE ${`%${search}%`}
+          OR COALESCE(d.district, '') ILIKE ${`%${search}%`}
+          OR COALESCE(t.name, '') ILIKE ${`%${search}%`})
       ORDER BY c.created_at DESC
       LIMIT 200
     `;
@@ -47,7 +74,7 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const actor = await requireActor(request);
-    if (actor.role !== 'farmer') throw new FpoError('Only farmers can list harvested crops', 403);
+    if (actor.role !== 'farmer') throw new FpoError('Only farmers can list crops', 403);
     const body = await request.json();
     const cropId = Number(body.cropId);
     if (!Number.isSafeInteger(cropId) || cropId <= 0) throw new FpoError('A valid crop is required');
@@ -55,7 +82,8 @@ export async function PATCH(request: Request) {
     await ensureMarketplaceSchema();
     const updated = await sql.begin(async tx => {
       const [crop] = await tx`
-        SELECT id, user_id, COALESCE(is_harvested, false) AS is_harvested,
+        SELECT id, user_id, expected_yield_date, expected_yield_date >= CURRENT_DATE AS has_future_yield,
+               COALESCE(is_harvested, false) AS is_harvested,
                COALESCE(is_marketplace_sold, false) AS is_marketplace_sold,
                COALESCE(is_marketplace_listed, false) AS is_marketplace_listed
         FROM crops WHERE id = ${cropId} FOR UPDATE
@@ -68,7 +96,11 @@ export async function PATCH(request: Request) {
       if (typeof harvested !== 'boolean' || typeof sold !== 'boolean') throw new FpoError('Harvest and sold status must be true or false');
       let listed = body.is_marketplace_listed === undefined ? crop.is_marketplace_listed : body.is_marketplace_listed;
       if (typeof listed !== 'boolean') throw new FpoError('Marketplace status must be true or false');
-      if (!harvested || sold) listed = false;
+      if (sold) listed = false;
+      if (listed && !harvested && !crop.has_future_yield) {
+        if (body.is_marketplace_listed === true) throw new FpoError('A crop must be harvested or have a future expected yield date to be listed');
+        listed = false;
+      }
 
       let quantity: number | null = null;
       let unit = '';

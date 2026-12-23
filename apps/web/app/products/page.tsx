@@ -27,13 +27,20 @@ type CropListing = {
   crop_name: string;
   image_url: string | null;
   grade: string | null;
+  is_harvested: boolean;
   quantity: number | string;
   unit: string;
   comment: string | null;
   seller_name: string | null;
   seller_location: string | null;
   seller_image: string | null;
+  expected_yield_date: string | null;
+  state: string | null;
+  district: string | null;
+  taluk: string | null;
 };
+
+const PRODUCT_CATEGORIES = ['Grains & cereals', 'Vegetables', 'Fruits', 'Pulses & legumes', 'Seeds', 'Spices', 'Dairy', 'Flowers', 'Other'];
 
 const displayUnit = (unit: string) => unit === 'litre' ? 'L' : unit;
 
@@ -43,6 +50,22 @@ export default function ProductsPage() {
   const [cropListings, setCropListings] = useState<CropListing[]>([]);
   const [activeTab, setActiveTab] = useState<'products' | 'crops'>('products');
   const [search, setSearch] = useState('');
+  const [productCategory, setProductCategory] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [productSort, setProductSort] = useState('newest');
+  const [existingCategories, setExistingCategories] = useState<string[]>([]);
+  const [yieldFrom, setYieldFrom] = useState('');
+  const [yieldTo, setYieldTo] = useState('');
+  const [cropGrade, setCropGrade] = useState('');
+  const [cropGrades, setCropGrades] = useState<string[]>([]);
+  const [minimumQuantity, setMinimumQuantity] = useState('');
+  const [quantityUnit, setQuantityUnit] = useState('');
+  const [talukId, setTalukId] = useState('');
+  const [locations, setLocations] = useState<Array<{state:string; district:string}>>([]);
+  const [selectedState, setSelectedState] = useState('');
+  const [selectedDistrict, setSelectedDistrict] = useState('');
+  const [taluks, setTaluks] = useState<Array<{id:number; name:string}>>([]);
   const [loading, setLoading] = useState(true);
   const [loadingCrops, setLoadingCrops] = useState(false);
   const [error, setError] = useState('');
@@ -53,7 +76,13 @@ export default function ProductsPage() {
     setLoading(true);
     setError('');
     try {
-      const suffix = term.trim() ? `?search=${encodeURIComponent(term.trim())}` : '';
+      const params = new URLSearchParams();
+      if (term.trim()) params.set('search', term.trim());
+      if (productCategory) params.set('category', productCategory);
+      if (minPrice) params.set('minPrice', minPrice);
+      if (maxPrice) params.set('maxPrice', maxPrice);
+      if (productSort) params.set('sort', productSort);
+      const suffix = params.size ? `?${params}` : '';
       const response = await fetch(getApiUrl(`/api/farmer-products${suffix}`));
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not load products');
@@ -63,13 +92,23 @@ export default function ProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [productCategory, minPrice, maxPrice, productSort]);
 
   const loadCropListings = useCallback(async (term = '') => {
     setLoadingCrops(true);
     setCropError('');
     try {
-      const suffix = term.trim() ? `?search=${encodeURIComponent(term.trim())}` : '';
+      const params = new URLSearchParams();
+      if (term.trim()) params.set('search', term.trim());
+      if (yieldFrom) params.set('dateFrom', yieldFrom);
+      if (yieldTo) params.set('dateTo', yieldTo);
+      if (cropGrade) params.set('grade', cropGrade);
+      if (minimumQuantity && quantityUnit) params.set('minQuantity', minimumQuantity);
+      if (quantityUnit) params.set('quantityUnit', quantityUnit);
+      if (talukId) params.set('talukId', talukId);
+      if (selectedState) params.set('state', selectedState);
+      if (selectedDistrict) params.set('district', selectedDistrict);
+      const suffix = params.size ? `?${params}` : '';
       const response = await fetch(getApiUrl(`/api/farmer-crops/marketplace${suffix}`));
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not load crop listings');
@@ -79,7 +118,23 @@ export default function ProductsPage() {
     } finally {
       setLoadingCrops(false);
     }
+  }, [yieldFrom, yieldTo, talukId, selectedState, selectedDistrict, cropGrade, minimumQuantity, quantityUnit]);
+
+  useEffect(() => {
+    fetch(getApiUrl('/api/farmer-products?categoriesOnly=1')).then(r => r.json()).then(data => setExistingCategories(Array.isArray(data) ? data : [])).catch(() => setExistingCategories([]));
+    fetch(getApiUrl('/api/farmer-crops/marketplace?gradesOnly=1')).then(r => r.json()).then(data => setCropGrades(Array.isArray(data) ? data : [])).catch(() => setCropGrades([]));
   }, []);
+
+  useEffect(() => {
+    fetch(getApiUrl('/api/fpo-locations')).then(r => r.json()).then((data) => {
+      setLocations(Array.isArray(data) ? data : []);
+    }).catch(() => setLocations([]));
+  }, []);
+
+  useEffect(() => {
+    if (!selectedState || !selectedDistrict) { setTaluks([]); return; }
+    fetch(getApiUrl(`/api/fpo-taluks?state=${encodeURIComponent(selectedState)}&district=${encodeURIComponent(selectedDistrict)}`)).then(r => r.json()).then(data => setTaluks(Array.isArray(data) ? data : [])).catch(() => setTaluks([]));
+  }, [selectedState, selectedDistrict]);
 
   useEffect(() => {
     if (activeTab !== 'products') return;
@@ -91,7 +146,7 @@ export default function ProductsPage() {
     if (activeTab !== 'crops') return;
     const timer = window.setTimeout(() => loadCropListings(search), 300);
     return () => window.clearTimeout(timer);
-  }, [search, loadCropListings, activeTab]);
+  }, [search, loadCropListings, activeTab, yieldFrom, yieldTo, talukId, selectedState, selectedDistrict]);
 
   // Lock background scroll while the modal is open, and allow Escape to close it
   useEffect(() => {
@@ -122,6 +177,22 @@ export default function ProductsPage() {
             <input value={search} onChange={event => setSearch(event.target.value)} placeholder={activeTab === 'products' ? 'Search products, categories, sellers or locations…' : 'Search crops, farmers or locations…'} className="w-full rounded-2xl border-0 bg-white py-3.5 pl-12 pr-11 text-sm font-medium text-gray-900 shadow-lg outline-none ring-green-300 focus:ring-4" />
             {search && <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-gray-400 hover:bg-gray-100" aria-label="Clear search"><X className="h-4 w-4" /></button>}
           </label>
+          {activeTab === 'products' && <div className="mt-3 grid max-w-5xl grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="text-xs font-bold text-white">Category<select aria-label="Filter products by category" value={productCategory} onChange={event => setProductCategory(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All categories</option>{Array.from(new Set([...PRODUCT_CATEGORIES, ...existingCategories])).sort().map(category => <option key={category} value={category}>{category}</option>)}</select></label>
+            <label className="text-xs font-bold text-white">Minimum price<input aria-label="Minimum price" type="number" min="0" step="0.01" value={minPrice} onChange={event => setMinPrice(event.target.value)} placeholder="Any" className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
+            <label className="text-xs font-bold text-white">Maximum price<input aria-label="Maximum price" type="number" min={minPrice || '0'} step="0.01" value={maxPrice} onChange={event => setMaxPrice(event.target.value)} placeholder="Any" className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
+            <label className="text-xs font-bold text-white">Sort products<select aria-label="Sort products" value={productSort} onChange={event => setProductSort(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="newest">Newest first</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select></label>
+          </div>}
+          {activeTab === 'crops' && <div className="mt-3 grid max-w-6xl grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-7">
+            <label className="text-xs font-bold text-white">Yield date from<input aria-label="Yield date from" type="date" value={yieldFrom} onChange={event => setYieldFrom(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
+            <label className="text-xs font-bold text-white">Yield date to<input aria-label="Yield date to" type="date" min={yieldFrom || undefined} value={yieldTo} onChange={event => setYieldTo(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
+            <label className="text-xs font-bold text-white">Grade<select aria-label="Filter crops by grade" value={cropGrade} onChange={event => setCropGrade(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All grades</option>{cropGrades.map(grade => <option key={grade}>{grade}</option>)}</select></label>
+            <label className="text-xs font-bold text-white">Minimum quantity ({quantityUnit || 'choose unit'})<input aria-label="Minimum crop quantity" disabled={!quantityUnit} type="number" min="0" step="0.01" value={minimumQuantity} onChange={event => setMinimumQuantity(event.target.value)} placeholder="Any" className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800 disabled:opacity-70" /></label>
+            <label className="text-xs font-bold text-white">Quantity unit<select aria-label="Crop quantity unit" value={quantityUnit} onChange={event => { setQuantityUnit(event.target.value); if (!event.target.value) setMinimumQuantity(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Any unit</option><option value="kg">kg</option><option value="tons">tons</option><option value="quintals">quintals</option><option value="bags">bags</option></select></label>
+            <label className="text-xs font-bold text-white">State<select aria-label="Filter by state" value={selectedState} onChange={event => { setSelectedState(event.target.value); setSelectedDistrict(''); setTalukId(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All states</option>{Array.from(new Set(locations.map(item => item.state))).sort().map(state => <option key={state}>{state}</option>)}</select></label>
+            <label className="text-xs font-bold text-white">District<select aria-label="Filter by district" disabled={!selectedState} value={selectedDistrict} onChange={event => { setSelectedDistrict(event.target.value); setTalukId(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All districts</option>{Array.from(new Set(locations.filter(item => item.state === selectedState).map(item => item.district))).sort().map(district => <option key={district}>{district}</option>)}</select></label>
+            <label className="text-xs font-bold text-white">Mandal / Taluk<select aria-label="Filter by mandal or taluk" disabled={!selectedDistrict} value={talukId} onChange={event => setTalukId(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All mandals / taluks</option>{taluks.map(taluk => <option key={taluk.id} value={taluk.id}>{taluk.name}</option>)}</select></label>
+          </div>}
         </div>
       </section>
 
@@ -164,10 +235,11 @@ export default function ProductsPage() {
         : <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
           {cropListings.map(crop => (
             <article key={crop.id} className="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-              <div className="relative aspect-square bg-green-50">{crop.image_url ? <img src={crop.image_url} alt={crop.crop_name} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Sprout className="h-12 w-12 text-green-200" /></div>}<span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-green-800 shadow-sm"><BadgeCheck className="h-3.5 w-3.5" />Harvested</span></div>
+              <div className="relative aspect-square bg-green-50">{crop.image_url ? <img src={crop.image_url} alt={crop.crop_name} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Sprout className="h-12 w-12 text-green-200" /></div>}<span className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm ${crop.is_harvested ? 'bg-white/95 text-green-800' : 'bg-sky-50 text-sky-800'}`}><BadgeCheck className="h-3.5 w-3.5" />{crop.is_harvested ? 'Harvested' : 'Coming soon'}</span></div>
               <div className="p-3 sm:p-4">
                 {crop.grade && <p className="mb-1 truncate text-[10px] font-black uppercase tracking-wide text-green-700">Grade {crop.grade}</p>}
                 <h2 className="truncate text-sm font-black text-gray-900 sm:text-base">{crop.crop_name}</h2>
+                {crop.expected_yield_date && <p className="mt-1 text-[10px] font-semibold text-gray-500">Yield date: {new Date(`${String(crop.expected_yield_date).slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN')}</p>}
                 <p className="mt-1 text-base font-black text-green-700 sm:text-lg">{Number(crop.quantity).toLocaleString('en-IN')} <span className="text-[10px] font-semibold text-gray-500">{displayUnit(crop.unit)} available</span></p>
                 {crop.comment && <p className="mt-2 line-clamp-3 break-words text-xs leading-relaxed text-gray-600">{crop.comment}</p>}
                 <button onClick={() => router.push(`/farmer-profile?id=${crop.user_id}`)} className="mt-3 flex w-full min-w-0 items-center gap-2 border-t border-gray-100 pt-3 text-left">

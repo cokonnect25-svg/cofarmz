@@ -22,6 +22,7 @@ type Product = {
 const emptyForm = {
   name: '', category: '', description: '', price: '', unit: 'kg', quantity: '1', image_url: '',
 };
+const productCategories = ['Grains & cereals', 'Vegetables', 'Fruits', 'Pulses & legumes', 'Seeds', 'Spices', 'Dairy', 'Flowers', 'Other'];
 
 const displayUnit = (unit: string) => unit === 'litre' ? 'L' : unit;
 
@@ -241,7 +242,7 @@ export default function FarmerProductsPage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="sm:col-span-2 text-sm font-bold text-gray-700">Product name *<input required maxLength={160} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. Organic tomatoes" className="mt-1.5 w-full rounded-xl border border-gray-300 px-3 py-3 font-normal outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100" /></label>
-              <label className="text-sm font-bold text-gray-700">Category<input maxLength={100} value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} placeholder="Vegetables" className="mt-1.5 w-full rounded-xl border border-gray-300 px-3 py-3 font-normal outline-none focus:border-green-500" /></label>
+              <label className="text-sm font-bold text-gray-700">Category<select value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} className="mt-1.5 w-full rounded-xl border border-gray-300 bg-white px-3 py-3 font-normal outline-none focus:border-green-500"><option value="">Choose a category</option>{Array.from(new Set([...productCategories, ...(form.category && !productCategories.includes(form.category) ? [form.category] : [])])).map(category => <option key={category} value={category}>{category}</option>)}</select></label>
               <label className="text-sm font-bold text-gray-700">Unit<select value={form.unit} onChange={e => setForm({ ...form, unit: e.target.value })} className="mt-1.5 w-full rounded-xl border border-gray-300 bg-white px-3 py-3 font-normal outline-none focus:border-green-500"><option value="kg">kg</option><option value="quintal">quintal</option><option value="tonne">tonne</option><option value="piece">piece</option><option value="dozen">dozen</option><option value="litre">litre</option><option value="bag">bag</option><option value="g">g</option><option value="ml">ml</option></select></label>
               <label className="text-sm font-bold text-gray-700">Price (₹) *<input required min="0" step="0.01" type="number" inputMode="decimal" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} placeholder="e.g. 40" className="mt-1.5 w-full rounded-xl border border-gray-300 px-3 py-3 font-normal outline-none focus:border-green-500" /></label>
               <label className="text-sm font-bold text-gray-700">This price is for *<input required min="0.01" step="0.01" type="number" inputMode="decimal" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} placeholder="Enter quantity" className="mt-1.5 w-full rounded-xl border border-gray-300 px-3 py-3 font-normal outline-none focus:border-green-500" /></label>
