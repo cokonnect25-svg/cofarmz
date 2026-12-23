@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { CalendarDays, ChevronRight, LogOut, Menu, MessagesSquare, X } from 'lucide-react';
+import { CalendarDays, ChevronRight, LogOut, Menu, MessagesSquare, Tractor, Wheat, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
@@ -139,6 +139,18 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
                   <span className="flex-1">Bookings</span>
                   <BookingRequestBadge count={pendingCount} />
                 </Link>
+              )}
+              {isAuthenticated && (
+                <>
+                  <Link href="/user-profile#profile-crops" onClick={closeDrawer} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                    <Wheat size={19} aria-hidden="true" />
+                    My Crops
+                  </Link>
+                  <Link href="/user-profile#profile-equipment" onClick={closeDrawer} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                    <Tractor size={19} aria-hidden="true" />
+                    My Equipments
+                  </Link>
+                </>
               )}
               <Link
                 href="/chat"
