@@ -44,6 +44,8 @@ export async function GET(request: NextRequest) {
       sql`ALTER TABLE "user" ADD COLUMN IF NOT EXISTS phone    TEXT`.catch(() => {}),
       sql`ALTER TABLE "user" ADD COLUMN IF NOT EXISTS calling_enabled BOOLEAN DEFAULT true`.catch(() => {}),
       sql`ALTER TABLE "user" ADD COLUMN IF NOT EXISTS location TEXT`.catch(() => {}),
+      sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS is_marketplace_sold BOOLEAN NOT NULL DEFAULT false`.catch(() => {}),
+      sql`ALTER TABLE crops ADD COLUMN IF NOT EXISTS is_crop_waste BOOLEAN DEFAULT false`.catch(() => {}),
     ]);
 
 const targetRole =
@@ -186,7 +188,6 @@ const targetRole =
           -- users who match crop name (or skip if no crop filter)
           SELECT user_id FROM crops
           WHERE 1=1
-          AND COALESCE(is_marketplace_sold, false) = false
           ${matchProfile ? sql`AND COALESCE(is_crop_waste, false) = false` : sql``}
           ${hasCropFilter ? sql`
             AND (
@@ -295,7 +296,6 @@ const targetRole =
                  expected_yield_date, expected_yield_quantity, expected_yield_quantity_uom
           FROM crops
           WHERE user_id = ANY(${userIds}::text[])
-            AND COALESCE(is_marketplace_sold, false) = false
           ORDER BY created_at DESC
         `,
         sql`
