@@ -359,6 +359,14 @@ useEffect(() => {
   }, [searchType, supplierType, userLocation, mounted, isAuthenticated]);
 
   useEffect(() => {
+    if (!mounted || !isAuthenticated || !userLocation) return;
+    const timer = window.setTimeout(() => {
+      fetchNearbyFarmers(userLocation.latitude, userLocation.longitude, searchType);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, mounted, isAuthenticated, userLocation, searchType]);
+
+  useEffect(() => {
     const handler = (e: any) => {
       const { latitude, longitude } = e.detail;
       setUserLocation({ latitude, longitude });
@@ -583,6 +591,7 @@ const fetchNearbyFarmers = async (
       params.append('latitude',  latitude.toString());
       params.append('longitude', longitude.toString());
       params.append('type', type);
+      if (searchQuery.trim()) params.append('search', searchQuery.trim());
       if (matchProfile) params.append('matchProfile', 'true');
       if (type === 'supplier') params.append('supplierType', supplierType);
       if (user?.id) params.append('currentUserId', user.id);

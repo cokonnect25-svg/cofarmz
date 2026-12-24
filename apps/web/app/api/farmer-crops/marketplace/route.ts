@@ -39,10 +39,10 @@ export async function GET(request: Request) {
              u.name AS seller_name, u.location AS seller_location, u.image AS seller_image,
              d.state, d.district, t.name AS taluk
       FROM crops c
-      JOIN "user" u ON u.id = c.user_id
+      LEFT JOIN "user" u ON u.id = c.user_id
       LEFT JOIN fpo_districts d ON d.id = u.district_id
       LEFT JOIN fpo_taluks t ON t.id = u.taluk_id
-      WHERE COALESCE(c.is_marketplace_sold, false) = false
+      WHERE true
         AND (${dateFrom} = '' OR c.expected_yield_date >= NULLIF(${dateFrom}, '')::date)
         AND (${dateTo} = '' OR c.expected_yield_date <= NULLIF(${dateTo}, '')::date)
         AND (${state} = '' OR d.state = ${state})

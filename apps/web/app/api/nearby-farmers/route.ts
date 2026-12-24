@@ -11,6 +11,7 @@ export async function GET(request: NextRequest) {
     const yieldDateFrom  = searchParams.get("yieldDateFrom") || null;
     const yieldDateTo    = searchParams.get("yieldDateTo")   || null;
     const searchType     = searchParams.get("type") || "farmers";
+    const directorySearch = (searchParams.get("search") || "").trim().toLowerCase();
     const supplierTypeParam = searchParams.get("supplierType");
     const supplierType = supplierTypeParam === "commodities" || supplierTypeParam === "equipment" ? supplierTypeParam : null;
     const showWasteBuyers = searchParams.get("wasteOnly") === "true";
@@ -147,7 +148,7 @@ const targetRole =
     // ── crop / grade / cert / date matching ─────────────────────────────────
     // FIX 1: never use sql.join inside ARRAY[] — use a plain JS subquery per value
     // FIX 2: one query, user-level EXISTS per dimension → fast + correct
-    const hasCropFilter  = crops.length     > 0;
+    const hasCropFilter  = crops.length     > 0 || !!directorySearch;
     const hasGradeFilter = grades.length    > 0;
     const hasCertFilter  = certTypes.length > 0;
     const hasDateFilter  = !!(yieldDateFrom || yieldDateTo);
@@ -170,7 +171,10 @@ const targetRole =
     } else if (hasCropFilter || hasGradeFilter || hasCertFilter || hasDateFilter) {
       // FIX 1: build individual unnested OR conditions instead of ARRAY[..] + sql.join
       // This avoids the sql.join-inside-ARRAY bug entirely.
-      const cropConditions    = crops.map(c => matchProfile ? sql`LOWER(TRIM(crop_name)) = ${c}` : sql`LOWER(TRIM(crop_name)) LIKE ${'%' + c + '%'}`);
+      const cropConditions = [
+        ...crops.map(c => matchProfile ? sql`LOWER(TRIM(crop_name)) = ${c}` : sql`LOWER(TRIM(crop_name)) LIKE ${'%' + c + '%'}`),
+        ...(directorySearch ? [sql`LOWER(TRIM(crop_name)) LIKE ${'%' + directorySearch + '%'}`] : []),
+      ];
       const gradeConditions   = grades.map(g => sql`LOWER(TRIM(grade)) LIKE ${'%' + g.replace(/\s/g,'') + '%'}`);
       const certConditions    = certTypes.map(c => sql`LOWER(TRIM(certification_type)) LIKE ${'%' + c + '%'}`);
 
@@ -233,9 +237,17 @@ const targetRole =
     // exact match). Set score=0 to completely hide non-matching when filters active.
 
     const anyFilterActive =
-      matchedCropUserIds !== null || matchedEquipUserIds !== null;
+      (matchedCropUserIds !== null && !directorySearch) || matchedEquipUserIds !== null;
 
-    const scored = afterDistance.map((u: any) => {
+    const searchableUsers = directorySearch
+      ? afterDistance.filter((u: any) =>
+          String(u.name || '').toLowerCase().includes(directorySearch)
+          || String(u.location || '').toLowerCase().includes(directorySearch)
+          || matchedCropUserIds?.has(u.id)
+        )
+      : afterDistance;
+
+    const scored = searchableUsers.map((u: any) => {
       let score = 0;
 
       if (matchedCropUserIds !== null) {
@@ -253,7 +265,7 @@ const targetRole =
     // When no filters: show everyone
     const result = anyFilterActive
       ? scored.filter((u: any) => {
-          if (matchedCropUserIds  !== null && !matchedCropUserIds.has(u.id))  return false;
+          if (matchedCropUserIds !== null && !directorySearch && !matchedCropUserIds.has(u.id)) return false;
           if (matchedEquipUserIds !== null && !matchedEquipUserIds.has(u.id)) return false;
           return true;
         })

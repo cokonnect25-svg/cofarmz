@@ -182,7 +182,7 @@ export default function ProductsPage() {
 
   return (
     <main className="min-h-screen bg-gray-50 pb-4">
-      <section className="border-b border-green-100 bg-gradient-to-br from-green-700 to-emerald-600 px-4 py-6 text-white sm:py-9">
+      <section className={`border-b border-green-100 bg-gradient-to-br from-green-700 to-emerald-600 px-4 text-white ${activeTab === 'crops' ? 'py-4 sm:py-5' : 'py-6 sm:py-9'}`}>
         <div className="mx-auto max-w-6xl">
           <div className="mb-5 flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/15"><Store className="h-6 w-6" /></span><div><h1 className="text-2xl font-black sm:text-3xl">Marketplace</h1><p className="text-sm text-green-50">Find farm products and fresh harvested crops</p></div></div>
           <div className="mb-4 inline-flex rounded-2xl border border-white/20 bg-white/10 p-1" role="tablist" aria-label="Marketplace categories">
@@ -252,7 +252,7 @@ export default function ProductsPage() {
         {!loadingCrops && !cropError && <p className="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">{cropListings.length} crop batch{cropListings.length === 1 ? '' : 'es'} available</p>}
         {cropError ? <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">{cropError}<button onClick={() => loadCropListings(search)} className="ml-2 font-bold underline">Try again</button></div>
         : loadingCrops ? <div className="grid grid-cols-2 gap-3 sm:gap-5">{[1,2,3,4].map(item => <div key={item} className="overflow-hidden rounded-2xl bg-white"><div className="aspect-square animate-pulse bg-gray-200" /><div className="space-y-2 p-3"><div className="h-4 w-3/4 animate-pulse rounded bg-gray-200" /><div className="h-3 w-1/2 animate-pulse rounded bg-gray-100" /></div></div>)}</div>
-        : cropListings.length === 0 ? <div className="rounded-3xl border border-dashed border-gray-300 bg-white px-5 py-16 text-center"><Sprout className="mx-auto mb-3 h-12 w-12 text-green-200" /><h2 className="text-lg font-black text-gray-900">No harvested crops found</h2><p className="mt-1 text-sm text-gray-500">{search ? 'Try another crop, farmer or location.' : 'Farmers’ harvested crop batches will appear here when listed.'}</p></div>
+        : cropListings.length === 0 ? <div className="rounded-3xl border border-dashed border-gray-300 bg-white px-5 py-8 text-center"><Sprout className="mx-auto mb-2 h-10 w-10 text-green-200" /><h2 className="text-lg font-black text-gray-900">No harvested crops found</h2><p className="mt-1 text-sm text-gray-500">{search ? 'Try another crop, farmer or location.' : 'Farmers’ harvested crop batches will appear here when listed.'}</p></div>
         : <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
           {cropListings.map(crop => (
             <article key={crop.id} className="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
