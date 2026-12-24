@@ -183,7 +183,6 @@ const targetRole =
           SELECT user_id FROM crops
           WHERE 1=1
           AND COALESCE(is_marketplace_sold, false) = false
-          AND (expected_yield_date IS NULL OR expected_yield_date <= CURRENT_DATE + INTERVAL '1 month')
           ${matchProfile ? sql`AND COALESCE(is_crop_waste, false) = false` : sql``}
           ${hasCropFilter ? sql`
             AND (
@@ -285,7 +284,6 @@ const targetRole =
           FROM crops
           WHERE user_id = ANY(${userIds}::text[])
             AND COALESCE(is_marketplace_sold, false) = false
-            AND (expected_yield_date IS NULL OR expected_yield_date <= CURRENT_DATE + INTERVAL '1 month')
           ORDER BY created_at DESC
         `,
         sql`

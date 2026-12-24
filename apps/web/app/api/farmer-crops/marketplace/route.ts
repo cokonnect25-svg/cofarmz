@@ -42,9 +42,7 @@ export async function GET(request: Request) {
       JOIN "user" u ON u.id = c.user_id
       LEFT JOIN fpo_districts d ON d.id = u.district_id
       LEFT JOIN fpo_taluks t ON t.id = u.taluk_id
-      WHERE COALESCE(c.is_crop_waste, false) = false
-        AND COALESCE(c.crop_type, 'grow') = 'grow'
-        AND COALESCE(c.is_marketplace_sold, false) = false
+      WHERE COALESCE(c.is_marketplace_sold, false) = false
         AND (${dateFrom} = '' OR c.expected_yield_date >= NULLIF(${dateFrom}, '')::date)
         AND (${dateTo} = '' OR c.expected_yield_date <= NULLIF(${dateTo}, '')::date)
         AND (${state} = '' OR d.state = ${state})
@@ -53,7 +51,7 @@ export async function GET(request: Request) {
         AND (${grade} = '' OR LOWER(TRIM(COALESCE(c.grade, ''))) = LOWER(TRIM(${grade})))
         AND (${minQuantity} = '' OR (${quantityUnit} <> '' AND c.marketplace_quantity >= NULLIF(${minQuantity}, '')::numeric))
         AND (${quantityUnit} = '' OR LOWER(COALESCE(c.marketplace_unit, '')) = LOWER(${quantityUnit}))
-        AND (${search} = '' OR c.crop_name ILIKE ${`%${search}%`}
+        AND (${search} = '' OR LOWER(TRIM(COALESCE(c.crop_name, ''))) LIKE LOWER(${`%${search}%`})
           OR COALESCE(c.marketplace_comment, '') ILIKE ${`%${search}%`}
           OR COALESCE(u.name, '') ILIKE ${`%${search}%`}
           OR COALESCE(u.location, '') ILIKE ${`%${search}%`}
