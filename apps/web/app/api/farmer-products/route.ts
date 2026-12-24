@@ -28,6 +28,11 @@ export async function GET(request: Request) {
   const minPrice = params.get('minPrice') || '';
   const maxPrice = params.get('maxPrice') || '';
   const sort = params.get('sort') || 'newest';
+  const latitude = Number(params.get('latitude'));
+  const longitude = Number(params.get('longitude'));
+  const hasViewerLocation = Number.isFinite(latitude) && Number.isFinite(longitude)
+    && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180
+    && (latitude !== 0 || longitude !== 0);
 
   try {
     await ensureSchema();
@@ -39,7 +44,11 @@ export async function GET(request: Request) {
       ? await sql`
           SELECT p.id, p.user_id, p.name, p.category, p.description, p.price, p.unit,
                  p.quantity, p.image_url, p.created_at, p.updated_at,
-                 u.name AS seller_name, u.location AS seller_location, u.image AS seller_image
+                 u.name AS seller_name, u.location AS seller_location, u.image AS seller_image,
+                 CASE WHEN ${sort} = 'nearest' AND ${hasViewerLocation} AND u.latitude IS NOT NULL AND u.longitude IS NOT NULL
+                   THEN 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(u.latitude - ${latitude}) / 2), 2)
+                     + COS(RADIANS(${latitude})) * COS(RADIANS(u.latitude)) * POWER(SIN(RADIANS(u.longitude - ${longitude}) / 2), 2)))
+                   ELSE NULL END AS distance_km
           FROM farmer_products p
           LEFT JOIN "user" u ON u.id = p.user_id
           WHERE p.user_id = ${userId}
@@ -60,7 +69,12 @@ export async function GET(request: Request) {
             AND (${category} = '' OR LOWER(TRIM(COALESCE(p.category, ''))) = LOWER(TRIM(${category})))
             AND (${minPrice} = '' OR p.price >= NULLIF(${minPrice}, '')::numeric)
             AND (${maxPrice} = '' OR p.price <= NULLIF(${maxPrice}, '')::numeric)
-          ORDER BY CASE WHEN ${sort} = 'price_asc' THEN p.price END ASC,
+          ORDER BY CASE WHEN ${sort} = 'nearest' AND ${hasViewerLocation} THEN
+                     CASE WHEN u.latitude IS NOT NULL AND u.longitude IS NOT NULL THEN 0 ELSE 1 END END ASC,
+                   CASE WHEN ${sort} = 'nearest' AND ${hasViewerLocation} AND u.latitude IS NOT NULL AND u.longitude IS NOT NULL
+                     THEN 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(u.latitude - ${latitude}) / 2), 2)
+                       + COS(RADIANS(${latitude})) * COS(RADIANS(u.latitude)) * POWER(SIN(RADIANS(u.longitude - ${longitude}) / 2), 2))) END ASC,
+                   CASE WHEN ${sort} = 'price_asc' THEN p.price END ASC,
                    CASE WHEN ${sort} = 'price_desc' THEN p.price END DESC,
                    p.created_at DESC
         `;

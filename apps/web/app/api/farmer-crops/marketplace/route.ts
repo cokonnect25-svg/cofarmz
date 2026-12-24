@@ -44,8 +44,6 @@ export async function GET(request: Request) {
       LEFT JOIN fpo_taluks t ON t.id = u.taluk_id
       WHERE COALESCE(c.is_crop_waste, false) = false
         AND COALESCE(c.crop_type, 'grow') = 'grow'
-        AND (COALESCE(c.is_harvested, false) = true OR c.expected_yield_date >= CURRENT_DATE)
-        AND COALESCE(c.is_marketplace_listed, false) = true
         AND COALESCE(c.is_marketplace_sold, false) = false
         AND (${dateFrom} = '' OR c.expected_yield_date >= NULLIF(${dateFrom}, '')::date)
         AND (${dateTo} = '' OR c.expected_yield_date <= NULLIF(${dateTo}, '')::date)

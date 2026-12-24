@@ -5,6 +5,7 @@ import { MapPin, Package, Search, Store, X, User, Sprout, BadgeCheck } from 'luc
 import { useRouter } from 'next/navigation';
 import { getApiUrl } from '@/lib/api';
 import UserAvatar from '@/app/components/UserAvatar';
+import { getBrowserPosition } from '@/lib/browser-location';
 
 type Product = {
   id: number;
@@ -54,6 +55,7 @@ export default function ProductsPage() {
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [productSort, setProductSort] = useState('newest');
+  const [viewerLocation, setViewerLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [existingCategories, setExistingCategories] = useState<string[]>([]);
   const [yieldFrom, setYieldFrom] = useState('');
   const [yieldTo, setYieldTo] = useState('');
@@ -81,7 +83,11 @@ export default function ProductsPage() {
       if (productCategory) params.set('category', productCategory);
       if (minPrice) params.set('minPrice', minPrice);
       if (maxPrice) params.set('maxPrice', maxPrice);
-      if (productSort) params.set('sort', productSort);
+      if (productSort === 'nearest' && viewerLocation) {
+        params.set('sort', 'nearest');
+        params.set('latitude', String(viewerLocation.latitude));
+        params.set('longitude', String(viewerLocation.longitude));
+      } else if (productSort !== 'nearest') params.set('sort', productSort);
       const suffix = params.size ? `?${params}` : '';
       const response = await fetch(getApiUrl(`/api/farmer-products${suffix}`));
       const data = await response.json();
@@ -92,7 +98,18 @@ export default function ProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [productCategory, minPrice, maxPrice, productSort]);
+  }, [productCategory, minPrice, maxPrice, productSort, viewerLocation]);
+
+  const chooseProductSort = async (sort: string) => {
+    setProductSort(sort);
+    if (sort !== 'nearest' || viewerLocation) return;
+    try {
+      const position = await getBrowserPosition();
+      setViewerLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+    } catch {
+      setProductSort('newest');
+    }
+  };
 
   const loadCropListings = useCallback(async (term = '') => {
     setLoadingCrops(true);
@@ -177,21 +194,25 @@ export default function ProductsPage() {
             <input value={search} onChange={event => setSearch(event.target.value)} placeholder={activeTab === 'products' ? 'Search products, categories, sellers or locations…' : 'Search crops, farmers or locations…'} className="w-full rounded-2xl border-0 bg-white py-3.5 pl-12 pr-11 text-sm font-medium text-gray-900 shadow-lg outline-none ring-green-300 focus:ring-4" />
             {search && <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-gray-400 hover:bg-gray-100" aria-label="Clear search"><X className="h-4 w-4" /></button>}
           </label>
-          {activeTab === 'products' && <div className="mt-3 grid max-w-5xl grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="text-xs font-bold text-white">Category<select aria-label="Filter products by category" value={productCategory} onChange={event => setProductCategory(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All categories</option>{Array.from(new Set([...PRODUCT_CATEGORIES, ...existingCategories])).sort().map(category => <option key={category} value={category}>{category}</option>)}</select></label>
-            <label className="text-xs font-bold text-white">Minimum price<input aria-label="Minimum price" type="number" min="0" step="0.01" value={minPrice} onChange={event => setMinPrice(event.target.value)} placeholder="Any" className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
-            <label className="text-xs font-bold text-white">Maximum price<input aria-label="Maximum price" type="number" min={minPrice || '0'} step="0.01" value={maxPrice} onChange={event => setMaxPrice(event.target.value)} placeholder="Any" className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
-            <label className="text-xs font-bold text-white">Sort products<select aria-label="Sort products" value={productSort} onChange={event => setProductSort(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="newest">Newest first</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select></label>
+          {activeTab === 'products' && <div className="mt-3 -mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0" role="region" aria-label="Product filters" tabIndex={0}>
+            <div className="flex w-max min-w-full gap-2">
+              <label className="w-44 shrink-0 text-xs font-bold text-white">Category<select aria-label="Filter products by category" value={productCategory} onChange={event => setProductCategory(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All categories</option>{Array.from(new Set([...PRODUCT_CATEGORIES, ...existingCategories])).sort().map(category => <option key={category} value={category}>{category}</option>)}</select></label>
+              <label className="w-36 shrink-0 text-xs font-bold text-white">Minimum price<input aria-label="Minimum price" type="number" min="0" step="0.01" value={minPrice} onChange={event => setMinPrice(event.target.value)} placeholder="Any" className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
+              <label className="w-36 shrink-0 text-xs font-bold text-white">Maximum price<input aria-label="Maximum price" type="number" min={minPrice || '0'} step="0.01" value={maxPrice} onChange={event => setMaxPrice(event.target.value)} placeholder="Any" className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
+              <label className="w-44 shrink-0 text-xs font-bold text-white">Sort products<select aria-label="Sort products" value={productSort} onChange={event => { void chooseProductSort(event.target.value); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="newest">Newest first</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="nearest">Nearest match</option></select></label>
+            </div>
           </div>}
-          {activeTab === 'crops' && <div className="mt-3 grid max-w-6xl grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-7">
-            <label className="text-xs font-bold text-white">Yield date from<input aria-label="Yield date from" type="date" value={yieldFrom} onChange={event => setYieldFrom(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
-            <label className="text-xs font-bold text-white">Yield date to<input aria-label="Yield date to" type="date" min={yieldFrom || undefined} value={yieldTo} onChange={event => setYieldTo(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
-            <label className="text-xs font-bold text-white">Grade<select aria-label="Filter crops by grade" value={cropGrade} onChange={event => setCropGrade(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All grades</option>{cropGrades.map(grade => <option key={grade}>{grade}</option>)}</select></label>
-            <label className="text-xs font-bold text-white">Minimum quantity ({quantityUnit || 'choose unit'})<input aria-label="Minimum crop quantity" disabled={!quantityUnit} type="number" min="0" step="0.01" value={minimumQuantity} onChange={event => setMinimumQuantity(event.target.value)} placeholder="Any" className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800 disabled:opacity-70" /></label>
-            <label className="text-xs font-bold text-white">Quantity unit<select aria-label="Crop quantity unit" value={quantityUnit} onChange={event => { setQuantityUnit(event.target.value); if (!event.target.value) setMinimumQuantity(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Any unit</option><option value="kg">kg</option><option value="tons">tons</option><option value="quintals">quintals</option><option value="bags">bags</option></select></label>
-            <label className="text-xs font-bold text-white">State<select aria-label="Filter by state" value={selectedState} onChange={event => { setSelectedState(event.target.value); setSelectedDistrict(''); setTalukId(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All states</option>{Array.from(new Set(locations.map(item => item.state))).sort().map(state => <option key={state}>{state}</option>)}</select></label>
-            <label className="text-xs font-bold text-white">District<select aria-label="Filter by district" disabled={!selectedState} value={selectedDistrict} onChange={event => { setSelectedDistrict(event.target.value); setTalukId(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All districts</option>{Array.from(new Set(locations.filter(item => item.state === selectedState).map(item => item.district))).sort().map(district => <option key={district}>{district}</option>)}</select></label>
-            <label className="text-xs font-bold text-white">Mandal / Taluk<select aria-label="Filter by mandal or taluk" disabled={!selectedDistrict} value={talukId} onChange={event => setTalukId(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All mandals / taluks</option>{taluks.map(taluk => <option key={taluk.id} value={taluk.id}>{taluk.name}</option>)}</select></label>
+          {activeTab === 'crops' && <div className="mt-3 -mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0" role="region" aria-label="Crop filters" tabIndex={0}>
+            <div className="flex w-max min-w-full gap-2">
+              <label className="w-40 shrink-0 text-xs font-bold text-white">Yield date from<input aria-label="Yield date from" type="date" value={yieldFrom} onChange={event => setYieldFrom(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
+              <label className="w-40 shrink-0 text-xs font-bold text-white">Yield date to<input aria-label="Yield date to" type="date" min={yieldFrom || undefined} value={yieldTo} onChange={event => setYieldTo(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
+              <label className="w-36 shrink-0 text-xs font-bold text-white">Grade<select aria-label="Filter crops by grade" value={cropGrade} onChange={event => setCropGrade(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All grades</option>{cropGrades.map(grade => <option key={grade}>{grade}</option>)}</select></label>
+              <label className="w-40 shrink-0 text-xs font-bold text-white">Minimum quantity<input aria-label="Minimum crop quantity" disabled={!quantityUnit} type="number" min="0" step="0.01" value={minimumQuantity} onChange={event => setMinimumQuantity(event.target.value)} placeholder="Any" className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800 disabled:opacity-70" /></label>
+              <label className="w-36 shrink-0 text-xs font-bold text-white">Quantity unit<select aria-label="Crop quantity unit" value={quantityUnit} onChange={event => { setQuantityUnit(event.target.value); if (!event.target.value) setMinimumQuantity(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Any unit</option><option value="kg">kg</option><option value="tons">tons</option><option value="quintals">quintals</option><option value="bags">bags</option></select></label>
+              <label className="w-40 shrink-0 text-xs font-bold text-white">State<select aria-label="Filter by state" value={selectedState} onChange={event => { setSelectedState(event.target.value); setSelectedDistrict(''); setTalukId(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All states</option>{Array.from(new Set(locations.map(item => item.state))).sort().map(state => <option key={state}>{state}</option>)}</select></label>
+              <label className="w-40 shrink-0 text-xs font-bold text-white">District<select aria-label="Filter by district" disabled={!selectedState} value={selectedDistrict} onChange={event => { setSelectedDistrict(event.target.value); setTalukId(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All districts</option>{Array.from(new Set(locations.filter(item => item.state === selectedState).map(item => item.district))).sort().map(district => <option key={district}>{district}</option>)}</select></label>
+              <label className="w-44 shrink-0 text-xs font-bold text-white">Mandal / Taluk<select aria-label="Filter by mandal or taluk" disabled={!selectedDistrict} value={talukId} onChange={event => setTalukId(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All mandals / taluks</option>{taluks.map(taluk => <option key={taluk.id} value={taluk.id}>{taluk.name}</option>)}</select></label>
+            </div>
           </div>}
         </div>
       </section>
