@@ -45,6 +45,7 @@ export async function GET(request: Request) {
           SELECT p.id, p.user_id, p.name, p.category, p.description, p.price, p.unit,
                  p.quantity, p.image_url, p.created_at, p.updated_at,
                  u.name AS seller_name, u.location AS seller_location, u.image AS seller_image,
+                 u.latitude AS seller_latitude, u.longitude AS seller_longitude,
                  CASE WHEN ${sort} = 'nearest' AND ${hasViewerLocation} AND u.latitude IS NOT NULL AND u.longitude IS NOT NULL
                    THEN 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(u.latitude - ${latitude}) / 2), 2)
                      + COS(RADIANS(${latitude})) * COS(RADIANS(u.latitude)) * POWER(SIN(RADIANS(u.longitude - ${longitude}) / 2), 2)))
@@ -57,7 +58,8 @@ export async function GET(request: Request) {
       : await sql`
           SELECT p.id, p.user_id, p.name, p.category, p.description, p.price, p.unit,
                  p.quantity, p.image_url, p.created_at, p.updated_at,
-                 u.name AS seller_name, u.location AS seller_location, u.image AS seller_image
+                 u.name AS seller_name, u.location AS seller_location, u.image AS seller_image,
+                 u.latitude AS seller_latitude, u.longitude AS seller_longitude
           FROM farmer_products p
           LEFT JOIN "user" u ON u.id = p.user_id
           WHERE (${search} = ''

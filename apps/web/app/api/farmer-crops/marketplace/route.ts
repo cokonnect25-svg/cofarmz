@@ -37,6 +37,7 @@ export async function GET(request: Request) {
              c.marketplace_quantity AS quantity, c.marketplace_unit AS unit,
              c.marketplace_comment AS comment, c.created_at, c.expected_yield_date,
              u.name AS seller_name, u.location AS seller_location, u.image AS seller_image,
+             u.latitude AS seller_latitude, u.longitude AS seller_longitude,
              d.state, d.district, t.name AS taluk
       FROM crops c
       LEFT JOIN "user" u ON u.id = c.user_id

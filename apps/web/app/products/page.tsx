@@ -20,6 +20,8 @@ type Product = {
   seller_name: string | null;
   seller_location: string | null;
   seller_image: string | null;
+  seller_latitude?: number | string | null;
+  seller_longitude?: number | string | null;
 };
 
 type CropListing = {
@@ -35,6 +37,8 @@ type CropListing = {
   seller_name: string | null;
   seller_location: string | null;
   seller_image: string | null;
+  seller_latitude?: number | string | null;
+  seller_longitude?: number | string | null;
   expected_yield_date: string | null;
   state: string | null;
   district: string | null;
@@ -44,6 +48,17 @@ type CropListing = {
 const PRODUCT_CATEGORIES = ['Grains & cereals', 'Vegetables', 'Fruits', 'Pulses & legumes', 'Seeds', 'Spices', 'Dairy', 'Flowers', 'Other'];
 
 const displayUnit = (unit: string) => unit === 'litre' ? 'L' : unit;
+
+const distanceKm = (viewer: { latitude: number; longitude: number } | null, sellerLatitude?: number | string | null, sellerLongitude?: number | string | null) => {
+  const latitude = Number(sellerLatitude);
+  const longitude = Number(sellerLongitude);
+  if (!viewer || sellerLatitude == null || sellerLongitude == null || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  const radians = (degrees: number) => degrees * Math.PI / 180;
+  const dLat = radians(latitude - viewer.latitude);
+  const dLon = radians(longitude - viewer.longitude);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(radians(viewer.latitude)) * Math.cos(radians(latitude)) * Math.sin(dLon / 2) ** 2;
+  return Math.round(6371 * 2 * Math.asin(Math.sqrt(a)));
+};
 
 export default function ProductsPage() {
   const router = useRouter();
@@ -73,6 +88,16 @@ export default function ProductsPage() {
   const [error, setError] = useState('');
   const [cropError, setCropError] = useState('');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getBrowserPosition()
+      .then(position => {
+        if (active) setViewerLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const loadProducts = useCallback(async (term = '') => {
     setLoading(true);
@@ -242,7 +267,7 @@ export default function ProductsPage() {
                   className="mt-3 flex w-full min-w-0 items-center gap-2 border-t border-gray-100 pt-3 text-left"
                 >
                   <UserAvatar image={product.seller_image || ''} name={product.seller_name || 'Seller'} size={28} />
-                  <span className="min-w-0"><span className="block truncate text-[11px] font-bold text-gray-800">{product.seller_name || 'Seller'}</span>{product.seller_location && <span className="flex items-center gap-0.5 truncate text-[9px] text-gray-500"><MapPin className="h-2.5 w-2.5 flex-shrink-0" />{product.seller_location}</span>}</span>
+                  <span className="min-w-0"><span className="block truncate text-[11px] font-bold text-gray-800">{product.seller_name || 'Seller'}</span>{(product.seller_location || distanceKm(viewerLocation, product.seller_latitude, product.seller_longitude) != null) && <span className="flex items-center gap-0.5 truncate text-[9px] text-gray-500"><MapPin className="h-2.5 w-2.5 flex-shrink-0" />{product.seller_location}{product.seller_location && distanceKm(viewerLocation, product.seller_latitude, product.seller_longitude) != null ? ' · ' : ''}{distanceKm(viewerLocation, product.seller_latitude, product.seller_longitude) != null ? `${distanceKm(viewerLocation, product.seller_latitude, product.seller_longitude)} km away` : ''}</span>}</span>
                 </button>
               </div>
             </article>
@@ -265,7 +290,7 @@ export default function ProductsPage() {
                 {crop.comment && <p className="mt-2 line-clamp-3 break-words text-xs leading-relaxed text-gray-600">{crop.comment}</p>}
                 <button onClick={() => router.push(`/farmer-profile?id=${crop.user_id}`)} className="mt-3 flex w-full min-w-0 items-center gap-2 border-t border-gray-100 pt-3 text-left">
                   <UserAvatar image={crop.seller_image || ''} name={crop.seller_name || 'Farmer'} size={28} />
-                  <span className="min-w-0"><span className="block truncate text-[11px] font-bold text-gray-800">{crop.seller_name || 'Farmer'}</span>{crop.seller_location && <span className="flex items-center gap-0.5 truncate text-[9px] text-gray-500"><MapPin className="h-2.5 w-2.5 flex-shrink-0" />{crop.seller_location}</span>}</span>
+                  <span className="min-w-0"><span className="block truncate text-[11px] font-bold text-gray-800">{crop.seller_name || 'Farmer'}</span>{(crop.seller_location || distanceKm(viewerLocation, crop.seller_latitude, crop.seller_longitude) != null) && <span className="flex items-center gap-0.5 truncate text-[9px] text-gray-500"><MapPin className="h-2.5 w-2.5 flex-shrink-0" />{crop.seller_location}{crop.seller_location && distanceKm(viewerLocation, crop.seller_latitude, crop.seller_longitude) != null ? ' · ' : ''}{distanceKm(viewerLocation, crop.seller_latitude, crop.seller_longitude) != null ? `${distanceKm(viewerLocation, crop.seller_latitude, crop.seller_longitude)} km away` : ''}</span>}</span>
                 </button>
               </div>
             </article>
