@@ -248,7 +248,9 @@ export default function ProductsPage() {
         : loading ? <div className="grid grid-cols-2 gap-3 sm:gap-5">{[1,2,3,4].map(item => <div key={item} className="overflow-hidden rounded-2xl bg-white"><div className="aspect-square animate-pulse bg-gray-200" /><div className="space-y-2 p-3"><div className="h-4 w-3/4 animate-pulse rounded bg-gray-200" /><div className="h-3 w-1/2 animate-pulse rounded bg-gray-100" /></div></div>)}</div>
         : products.length === 0 ? <div className="rounded-3xl border border-dashed border-gray-300 bg-white px-5 py-16 text-center"><Package className="mx-auto mb-3 h-12 w-12 text-gray-300" /><h2 className="text-lg font-black text-gray-900">No products found</h2><p className="mt-1 text-sm text-gray-500">{search ? 'Try another product name, category, seller or location.' : 'Products will appear here after farmers or buyers add them.'}</p></div>
         : <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-          {products.map(product => (
+          {products.map((product, index) => {
+            const distance = distanceKm(viewerLocation, product.seller_latitude, product.seller_longitude);
+            return (
             <article
               key={product.id}
               onClick={() => setSelectedProduct(product)}
@@ -257,7 +259,7 @@ export default function ProductsPage() {
               onKeyDown={event => { if (event.key === 'Enter') setSelectedProduct(product); }}
               className="min-w-0 cursor-pointer overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
             >
-              <div className="aspect-square bg-green-50">{product.image_url ? <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Package className="h-12 w-12 text-green-200" /></div>}</div>
+              <div className="aspect-square bg-green-50">{product.image_url ? <img src={product.image_url} alt={product.name} loading={index < 4 ? 'eager' : 'lazy'} fetchPriority={index < 4 ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Package className="h-12 w-12 text-green-200" /></div>}</div>
               <div className="p-3 sm:p-4">
                 {product.category && <p className="mb-1 truncate text-[10px] font-black uppercase tracking-wide text-green-700">{product.category}</p>}
                 <h2 className="truncate text-sm font-black text-gray-900 sm:text-base">{product.name}</h2>
@@ -267,11 +269,12 @@ export default function ProductsPage() {
                   className="mt-3 flex w-full min-w-0 items-center gap-2 border-t border-gray-100 pt-3 text-left"
                 >
                   <UserAvatar image={product.seller_image || ''} name={product.seller_name || 'Seller'} size={28} />
-                  <span className="min-w-0"><span className="block truncate text-[11px] font-bold text-gray-800">{product.seller_name || 'Seller'}</span>{(product.seller_location || distanceKm(viewerLocation, product.seller_latitude, product.seller_longitude) != null) && <span className="flex items-center gap-0.5 truncate text-[9px] text-gray-500"><MapPin className="h-2.5 w-2.5 flex-shrink-0" />{product.seller_location}{product.seller_location && distanceKm(viewerLocation, product.seller_latitude, product.seller_longitude) != null ? ' · ' : ''}{distanceKm(viewerLocation, product.seller_latitude, product.seller_longitude) != null ? `${distanceKm(viewerLocation, product.seller_latitude, product.seller_longitude)} km away` : ''}</span>}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-bold text-gray-800">{product.seller_name || 'Seller'}</span>{product.seller_location && <span className="flex items-center gap-0.5 truncate text-[9px] text-gray-500"><MapPin className="h-2.5 w-2.5 flex-shrink-0" />{product.seller_location}</span>}</span>
+                  {distance != null && <span className="ml-auto inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800 shadow-sm"><MapPin className="h-3 w-3" />{distance} km away</span>}
                 </button>
               </div>
             </article>
-          ))}
+          );})}
         </div>}
       </section> : <section className="mx-auto max-w-6xl p-3 sm:p-6">
         {!loadingCrops && !cropError && <p className="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">{cropListings.length} crop batch{cropListings.length === 1 ? '' : 'es'} available</p>}
@@ -279,9 +282,11 @@ export default function ProductsPage() {
         : loadingCrops ? <div className="grid grid-cols-2 gap-3 sm:gap-5">{[1,2,3,4].map(item => <div key={item} className="overflow-hidden rounded-2xl bg-white"><div className="aspect-square animate-pulse bg-gray-200" /><div className="space-y-2 p-3"><div className="h-4 w-3/4 animate-pulse rounded bg-gray-200" /><div className="h-3 w-1/2 animate-pulse rounded bg-gray-100" /></div></div>)}</div>
         : cropListings.length === 0 ? <div className="rounded-3xl border border-dashed border-gray-300 bg-white px-5 py-8 text-center"><Sprout className="mx-auto mb-2 h-10 w-10 text-green-200" /><h2 className="text-lg font-black text-gray-900">No harvested crops found</h2><p className="mt-1 text-sm text-gray-500">{search ? 'Try another crop, farmer or location.' : 'Farmers’ harvested crop batches will appear here when listed.'}</p></div>
         : <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-          {cropListings.map(crop => (
+          {cropListings.map((crop, index) => {
+            const distance = distanceKm(viewerLocation, crop.seller_latitude, crop.seller_longitude);
+            return (
             <article key={crop.id} className="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-              <div className="relative aspect-square bg-green-50">{crop.image_url ? <img src={crop.image_url} alt={crop.crop_name} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Sprout className="h-12 w-12 text-green-200" /></div>}<span className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm ${crop.is_harvested ? 'bg-white/95 text-green-800' : 'bg-sky-50 text-sky-800'}`}><BadgeCheck className="h-3.5 w-3.5" />{crop.is_harvested ? 'Harvested' : 'Coming soon'}</span></div>
+              <div className="relative aspect-square bg-green-50">{crop.image_url ? <img src={crop.image_url} alt={crop.crop_name} loading={index < 4 ? 'eager' : 'lazy'} fetchPriority={index < 4 ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Sprout className="h-12 w-12 text-green-200" /></div>}<span className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm ${crop.is_harvested ? 'bg-white/95 text-green-800' : 'bg-sky-50 text-sky-800'}`}><BadgeCheck className="h-3.5 w-3.5" />{crop.is_harvested ? 'Harvested' : 'Coming soon'}</span></div>
               <div className="p-3 sm:p-4">
                 {crop.grade && <p className="mb-1 truncate text-[10px] font-black uppercase tracking-wide text-green-700">Grade {crop.grade}</p>}
                 <h2 className="truncate text-sm font-black text-gray-900 sm:text-base">{crop.crop_name}</h2>
@@ -290,11 +295,12 @@ export default function ProductsPage() {
                 {crop.comment && <p className="mt-2 line-clamp-3 break-words text-xs leading-relaxed text-gray-600">{crop.comment}</p>}
                 <button onClick={() => router.push(`/farmer-profile?id=${crop.user_id}`)} className="mt-3 flex w-full min-w-0 items-center gap-2 border-t border-gray-100 pt-3 text-left">
                   <UserAvatar image={crop.seller_image || ''} name={crop.seller_name || 'Farmer'} size={28} />
-                  <span className="min-w-0"><span className="block truncate text-[11px] font-bold text-gray-800">{crop.seller_name || 'Farmer'}</span>{(crop.seller_location || distanceKm(viewerLocation, crop.seller_latitude, crop.seller_longitude) != null) && <span className="flex items-center gap-0.5 truncate text-[9px] text-gray-500"><MapPin className="h-2.5 w-2.5 flex-shrink-0" />{crop.seller_location}{crop.seller_location && distanceKm(viewerLocation, crop.seller_latitude, crop.seller_longitude) != null ? ' · ' : ''}{distanceKm(viewerLocation, crop.seller_latitude, crop.seller_longitude) != null ? `${distanceKm(viewerLocation, crop.seller_latitude, crop.seller_longitude)} km away` : ''}</span>}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-bold text-gray-800">{crop.seller_name || 'Farmer'}</span>{crop.seller_location && <span className="flex items-center gap-0.5 truncate text-[9px] text-gray-500"><MapPin className="h-2.5 w-2.5 flex-shrink-0" />{crop.seller_location}</span>}</span>
+                  {distance != null && <span className="ml-auto inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800 shadow-sm"><MapPin className="h-3 w-3" />{distance} km away</span>}
                 </button>
               </div>
             </article>
-          ))}
+          );})}
         </div>}
       </section>}
 
