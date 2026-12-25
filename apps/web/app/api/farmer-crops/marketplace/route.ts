@@ -27,15 +27,25 @@ export async function GET(request: Request) {
     const grade = params.get('grade') || '';
     const minQuantity = params.get('minQuantity') || '';
     const quantityUnit = params.get('quantityUnit') || '';
+    const sort = params.get('sort') || 'newest';
+    const latitude = Number(params.get('latitude'));
+    const longitude = Number(params.get('longitude'));
+    const hasViewerLocation = Number.isFinite(latitude) && Number.isFinite(longitude)
+      && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180
+      && (latitude !== 0 || longitude !== 0);
     if (params.get('gradesOnly') === '1') {
       const grades = await sql`SELECT DISTINCT TRIM(grade) AS grade FROM crops WHERE NULLIF(TRIM(grade), '') IS NOT NULL AND COALESCE(is_marketplace_listed, false) = true AND COALESCE(is_marketplace_sold, false) = false ORDER BY grade`;
       return NextResponse.json(grades.map(row => row.grade));
     }
     const crops = await sql`
       SELECT c.id, c.user_id, c.crop_name, c.image_url, c.grade,
-             COALESCE(c.is_harvested, false) AS is_harvested,
+             (COALESCE(c.is_harvested, false) OR COALESCE(c.expected_yield_date < CURRENT_DATE, false)) AS is_harvested,
              c.marketplace_quantity AS quantity, c.marketplace_unit AS unit,
              c.marketplace_comment AS comment, c.created_at, c.expected_yield_date,
+             CASE WHEN ${sort} = 'nearest' AND ${hasViewerLocation} AND u.latitude IS NOT NULL AND u.longitude IS NOT NULL
+               THEN 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(u.latitude - ${latitude}) / 2), 2)
+                 + COS(RADIANS(${latitude})) * COS(RADIANS(u.latitude)) * POWER(SIN(RADIANS(u.longitude - ${longitude}) / 2), 2)))
+               ELSE NULL END AS distance_km,
              u.name AS seller_name, u.location AS seller_location, u.image AS seller_image,
              u.latitude AS seller_latitude, u.longitude AS seller_longitude,
              d.state, d.district, t.name AS taluk
@@ -44,6 +54,8 @@ export async function GET(request: Request) {
       LEFT JOIN fpo_districts d ON d.id = u.district_id
       LEFT JOIN fpo_taluks t ON t.id = u.taluk_id
       WHERE true
+        AND COALESCE(c.is_marketplace_listed, false) = true
+        AND COALESCE(c.is_marketplace_sold, false) = false
         AND (${dateFrom} = '' OR c.expected_yield_date >= NULLIF(${dateFrom}, '')::date)
         AND (${dateTo} = '' OR c.expected_yield_date <= NULLIF(${dateTo}, '')::date)
         AND (${state} = '' OR d.state = ${state})
@@ -58,7 +70,12 @@ export async function GET(request: Request) {
           OR COALESCE(u.location, '') ILIKE ${`%${search}%`}
           OR COALESCE(d.district, '') ILIKE ${`%${search}%`}
           OR COALESCE(t.name, '') ILIKE ${`%${search}%`})
-      ORDER BY c.created_at DESC
+      ORDER BY CASE WHEN ${sort} = 'nearest' AND ${hasViewerLocation} THEN
+                 CASE WHEN u.latitude IS NOT NULL AND u.longitude IS NOT NULL THEN 0 ELSE 1 END END ASC,
+               CASE WHEN ${sort} = 'nearest' AND ${hasViewerLocation} AND u.latitude IS NOT NULL AND u.longitude IS NOT NULL
+                 THEN 6371 * 2 * ASIN(SQRT(POWER(SIN(RADIANS(u.latitude - ${latitude}) / 2), 2)
+                   + COS(RADIANS(${latitude})) * COS(RADIANS(u.latitude)) * POWER(SIN(RADIANS(u.longitude - ${longitude}) / 2), 2))) END ASC,
+               c.created_at DESC
       LIMIT 200
     `;
     return NextResponse.json(crops, { headers: { 'Cache-Control': 'no-store' } });
@@ -80,7 +97,7 @@ export async function PATCH(request: Request) {
     const updated = await sql.begin(async tx => {
       const [crop] = await tx`
         SELECT id, user_id, expected_yield_date, expected_yield_date >= CURRENT_DATE AS has_future_yield,
-               COALESCE(is_harvested, false) AS is_harvested,
+               COALESCE(is_harvested, false) OR COALESCE(expected_yield_date < CURRENT_DATE, false) AS is_harvested,
                COALESCE(is_marketplace_sold, false) AS is_marketplace_sold,
                COALESCE(is_marketplace_listed, false) AS is_marketplace_listed
         FROM crops WHERE id = ${cropId} FOR UPDATE
@@ -88,7 +105,7 @@ export async function PATCH(request: Request) {
       if (!crop) throw new FpoError('Crop not found', 404);
       if (crop.user_id !== actor.id) throw new FpoError('You can only list your own crops', 403);
 
-      const harvested = body.is_harvested === undefined ? crop.is_harvested : body.is_harvested;
+      const harvested = crop.is_harvested || body.is_harvested === true;
       const sold = body.is_marketplace_sold === undefined ? crop.is_marketplace_sold : body.is_marketplace_sold;
       if (typeof harvested !== 'boolean' || typeof sold !== 'boolean') throw new FpoError('Harvest and sold status must be true or false');
       let listed = body.is_marketplace_listed === undefined ? crop.is_marketplace_listed : body.is_marketplace_listed;

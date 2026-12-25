@@ -67,6 +67,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [cropListings, setCropListings] = useState<CropListing[]>([]);
   const [activeTab, setActiveTab] = useState<'products' | 'crops'>('products');
+  const [cropSort, setCropSort] = useState('newest');
   const [search, setSearch] = useState('');
   const [productCategory, setProductCategory] = useState('');
   const [minPrice, setMinPrice] = useState('');
@@ -138,6 +139,17 @@ export default function ProductsPage() {
     }
   };
 
+  const chooseCropSort = async (sort: string) => {
+    setCropSort(sort);
+    if (sort !== 'nearest' || viewerLocation) return;
+    try {
+      const position = await getBrowserPosition();
+      setViewerLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+    } catch {
+      setCropSort('newest');
+    }
+  };
+
   const loadCropListings = useCallback(async (term = '') => {
     setLoadingCrops(true);
     setCropError('');
@@ -152,6 +164,11 @@ export default function ProductsPage() {
       if (talukId) params.set('talukId', talukId);
       if (selectedState) params.set('state', selectedState);
       if (selectedDistrict) params.set('district', selectedDistrict);
+      if (cropSort === 'nearest' && viewerLocation) {
+        params.set('sort', 'nearest');
+        params.set('latitude', String(viewerLocation.latitude));
+        params.set('longitude', String(viewerLocation.longitude));
+      }
       const suffix = params.size ? `?${params}` : '';
       const response = await fetch(getApiUrl(`/api/farmer-crops/marketplace${suffix}`));
       const data = await response.json();
@@ -162,7 +179,7 @@ export default function ProductsPage() {
     } finally {
       setLoadingCrops(false);
     }
-  }, [yieldFrom, yieldTo, talukId, selectedState, selectedDistrict, cropGrade, minimumQuantity, quantityUnit]);
+  }, [yieldFrom, yieldTo, talukId, selectedState, selectedDistrict, cropGrade, minimumQuantity, quantityUnit, cropSort, viewerLocation]);
 
   useEffect(() => {
     fetch(getApiUrl('/api/farmer-products?categoriesOnly=1')).then(r => r.json()).then(data => setExistingCategories(Array.isArray(data) ? data : [])).catch(() => setExistingCategories([]));
@@ -232,6 +249,7 @@ export default function ProductsPage() {
           {activeTab === 'crops' && <div className="mt-3 -mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0" role="region" aria-label="Crop filters" tabIndex={0}>
             <div className="flex w-max min-w-full gap-2">
               <label className="w-40 shrink-0 text-xs font-bold text-white">Yield date from<input aria-label="Yield date from" type="date" value={yieldFrom} onChange={event => setYieldFrom(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
+              <label className="w-40 shrink-0 text-xs font-bold text-white">Sort crops<select aria-label="Sort crops" value={cropSort} onChange={event => { void chooseCropSort(event.target.value); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="newest">Newest first</option><option value="nearest">Nearest first</option></select></label>
               <label className="w-40 shrink-0 text-xs font-bold text-white">Yield date to<input aria-label="Yield date to" type="date" min={yieldFrom || undefined} value={yieldTo} onChange={event => setYieldTo(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
               <label className="w-36 shrink-0 text-xs font-bold text-white">Grade<select aria-label="Filter crops by grade" value={cropGrade} onChange={event => setCropGrade(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All grades</option>{cropGrades.map(grade => <option key={grade}>{grade}</option>)}</select></label>
               <label className="w-40 shrink-0 text-xs font-bold text-white">Minimum quantity<input aria-label="Minimum crop quantity" disabled={!quantityUnit} type="number" min="0" step="0.01" value={minimumQuantity} onChange={event => setMinimumQuantity(event.target.value)} placeholder="Any" className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800 disabled:opacity-70" /></label>
@@ -286,9 +304,10 @@ export default function ProductsPage() {
         : <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
           {cropListings.map((crop, index) => {
             const distance = distanceKm(viewerLocation, crop.seller_latitude, crop.seller_longitude);
+            const CropStatusIcon = crop.is_harvested ? BadgeCheck : Sprout;
             return (
             <article key={crop.id} className="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-              <div className="relative aspect-square bg-green-50">{crop.image_url ? <img src={marketplaceImageUrl(crop.image_url)} alt={crop.crop_name} loading={index < 4 ? 'eager' : 'lazy'} fetchPriority={index < 4 ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" onError={event => { if (event.currentTarget.src !== crop.image_url) event.currentTarget.src = crop.image_url!; }} /> : <div className="grid h-full place-items-center"><Sprout className="h-12 w-12 text-green-200" /></div>}<span className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm ${crop.is_harvested ? 'bg-white/95 text-green-800' : 'bg-sky-50 text-sky-800'}`}><BadgeCheck className="h-3.5 w-3.5" />{crop.is_harvested ? 'Harvested' : 'Coming soon'}</span></div>
+              <div className="relative aspect-square bg-green-50">{crop.image_url ? <img src={marketplaceImageUrl(crop.image_url)} alt={crop.crop_name} loading={index < 4 ? 'eager' : 'lazy'} fetchPriority={index < 4 ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" onError={event => { if (event.currentTarget.src !== crop.image_url) event.currentTarget.src = crop.image_url!; }} /> : <div className="grid h-full place-items-center"><Sprout className="h-12 w-12 text-green-200" /></div>}<span className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm ${crop.is_harvested ? 'bg-white/95 text-green-800' : 'bg-sky-50 text-sky-800'}`}><CropStatusIcon className="h-3.5 w-3.5" />{crop.is_harvested ? 'Harvested' : 'Growing · yet to harvest'}</span></div>
               <div className="p-3 sm:p-4">
                 {crop.grade && <p className="mb-1 truncate text-[10px] font-black uppercase tracking-wide text-green-700">Grade {crop.grade}</p>}
                 <h2 className="truncate text-sm font-black text-gray-900 sm:text-base">{crop.crop_name}</h2>

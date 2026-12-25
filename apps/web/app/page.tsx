@@ -80,6 +80,7 @@ function HomePageContent() {
 
   const [showRoleModal, setShowRoleModal] = useState(false);
   const [roleUpdating, setRoleUpdating] = useState(false);
+  const [roleError, setRoleError] = useState('');
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [supplierResults, setsupplierResults] = useState<Farmer[]>([]);
   const [commoditySupplierResults, setCommoditySupplierResults] = useState<Farmer[]>([]);
@@ -147,6 +148,7 @@ const [expandedId, setExpandedId] = useState<string | null>(null);
 
 const handleSelectRole = async (role: 'farmer' | 'buyer' | 'supplier' | 'fpo') => {
     setRoleUpdating(true);
+    setRoleError('');
     try {
       const res = await fetch(getApiUrl('/api/users/profile'), {
         method: 'POST',
@@ -163,13 +165,23 @@ const handleSelectRole = async (role: 'farmer' | 'buyer' | 'supplier' | 'fpo') =
         // Signup may have already confirmed the role before this welcome popup
         // appears. In that case the API returns 403, so complete the same
         // post-acknowledgement navigation as a successful role update.
-        window.location.replace('/');
+        window.location.reload();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setRoleError(data.error || 'Could not finish setup. Please try again.');
       }
     } catch (err) {
       console.error("Error setting role:", err);
+      setRoleError('Could not connect. Please check your connection and try again.');
     } finally {
       setRoleUpdating(false);
     }
+  };
+
+  const handleAcknowledgementContinue = () => {
+    if (!agreedToTerms || roleUpdating) return;
+    setShowRoleModal(false);
+    window.location.reload();
   };
 
 
@@ -663,16 +675,12 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
                 </div>
 
                 <label className="flex items-center gap-3 mt-4 pt-4 border-t border-gray-200/60 cursor-pointer group">
-                  <div 
-                    onClick={() => setAgreedToTerms(!agreedToTerms)}
-                    className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${agreedToTerms ? 'bg-brand-600 border-brand-600' : 'border-gray-300 bg-white group-hover:border-brand-400'}`}
-                  >
-                    {agreedToTerms && <i className="ph-bold ph-check text-white text-[10px]"></i>}
-                  </div>
+                  <input type="checkbox" checked={agreedToTerms} onChange={event => setAgreedToTerms(event.target.checked)} className="h-5 w-5 rounded border-gray-300 accent-green-700 focus:ring-green-600" />
                   <span className="text-[11px] font-bold text-gray-700">I agree to the Terms & Conditions</span>
                 </label>
               </div>
 
+              {roleError && <p role="alert" className="mb-3 w-full rounded-xl border border-red-200 bg-red-50 p-3 text-left text-xs font-medium text-red-700">{roleError}</p>}
               <div className="grid grid-cols-1 gap-2 sm:gap-3 w-full">
                 <button
                   onClick={() => agreedToTerms && handleSelectRole('farmer')}
@@ -745,6 +753,14 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
   )}
 </button>
               </div>
+              <button
+                type="button"
+                onClick={handleAcknowledgementContinue}
+                disabled={!agreedToTerms || roleUpdating}
+                className="mt-4 w-full rounded-xl bg-green-700 px-5 py-3 text-sm font-black text-white shadow-md transition hover:bg-green-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Continue to explore
+              </button>
             </div>
           </div>
         </div>

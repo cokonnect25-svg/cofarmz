@@ -68,7 +68,7 @@ export async function GET(request: Request) {
         id, crop_name, expertise_level,
         expected_yield_date, expected_yield_quantity, expected_yield_quantity_uom,
         is_crop_waste, crop_type, certification_type, certificate_url, image_url, grade, comment, cultivated_acres, created_at,
-        COALESCE(is_harvested, false) AS is_harvested,
+        (COALESCE(is_harvested, false) OR COALESCE(expected_yield_date < CURRENT_DATE, false)) AS is_harvested,
         COALESCE(is_marketplace_listed, false) AS is_marketplace_listed,
         COALESCE(is_marketplace_sold, false) AS is_marketplace_sold,
         marketplace_quantity, marketplace_unit, marketplace_comment
@@ -130,8 +130,7 @@ export async function POST(request: Request) {
       INSERT INTO crops (
         user_id, crop_name, expertise_level,
         expected_yield_date, expected_yield_quantity, expected_yield_quantity_uom,
-        crop_type, is_crop_waste, certificate_url, image_url, grade, certification_type, comment, cultivated_acres,
-        is_marketplace_sold
+        crop_type, is_crop_waste, certificate_url, image_url, grade, certification_type, comment, cultivated_acres
       )
       VALUES (
         ${user_id},
@@ -147,9 +146,7 @@ export async function POST(request: Request) {
         ${grade || null},
         ${certification_type},
         ${profileFields.comment},
-        ${profileFields.cultivated_acres},
-        (${actor.role === 'farmer' && (crop_type || 'grow') === 'grow' && !is_crop_waste}
-          AND ${expected_yield_date}::date > CURRENT_DATE + INTERVAL '1 month')
+        ${profileFields.cultivated_acres}
       )
       RETURNING *
     `;
@@ -250,12 +247,9 @@ export async function PUT(request: Request) {
         image_url             = ${image_url || null},
         grade                 = ${grade || null},
         certification_type    = ${certification_type},
-        is_harvested          = ${nextHarvested},
-        is_marketplace_sold   = (${nextSold} OR ${actor.role === 'farmer' && cropRow[0].crop_type === 'grow' && !cropRow[0].is_crop_waste}
-          AND ${expected_yield_date}::date > CURRENT_DATE + INTERVAL '1 month'),
-        is_marketplace_listed = CASE WHEN NOT ${nextHarvested} OR ${nextSold}
-          OR (${actor.role === 'farmer' && cropRow[0].crop_type === 'grow' && !cropRow[0].is_crop_waste}
-            AND ${expected_yield_date}::date > CURRENT_DATE + INTERVAL '1 month')
+        is_harvested          = (${nextHarvested} OR COALESCE(${expected_yield_date}::date < CURRENT_DATE, false)),
+        is_marketplace_sold   = ${nextSold},
+        is_marketplace_listed = CASE WHEN ${nextSold}
           THEN false ELSE is_marketplace_listed END,
         comment               = ${body.comment === undefined ? sql`comment` : profileFields.comment},
         cultivated_acres      = ${body.cultivated_acres === undefined ? sql`cultivated_acres` : profileFields.cultivated_acres}
