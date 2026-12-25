@@ -49,6 +49,8 @@ const PRODUCT_CATEGORIES = ['Grains & cereals', 'Vegetables', 'Fruits', 'Pulses 
 
 const displayUnit = (unit: string) => unit === 'litre' ? 'L' : unit;
 
+const marketplaceImageUrl = (source: string) => `/api/marketplace/image?src=${encodeURIComponent(source)}`;
+
 const distanceKm = (viewer: { latitude: number; longitude: number } | null, sellerLatitude?: number | string | null, sellerLongitude?: number | string | null) => {
   const latitude = Number(sellerLatitude);
   const longitude = Number(sellerLongitude);
@@ -259,7 +261,7 @@ export default function ProductsPage() {
               onKeyDown={event => { if (event.key === 'Enter') setSelectedProduct(product); }}
               className="min-w-0 cursor-pointer overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
             >
-              <div className="aspect-square bg-green-50">{product.image_url ? <img src={product.image_url} alt={product.name} loading={index < 4 ? 'eager' : 'lazy'} fetchPriority={index < 4 ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Package className="h-12 w-12 text-green-200" /></div>}</div>
+              <div className="aspect-square bg-green-50">{product.image_url ? <img src={marketplaceImageUrl(product.image_url)} alt={product.name} loading={index < 4 ? 'eager' : 'lazy'} fetchPriority={index < 4 ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" onError={event => { if (event.currentTarget.src !== product.image_url) event.currentTarget.src = product.image_url!; }} /> : <div className="grid h-full place-items-center"><Package className="h-12 w-12 text-green-200" /></div>}</div>
               <div className="p-3 sm:p-4">
                 {product.category && <p className="mb-1 truncate text-[10px] font-black uppercase tracking-wide text-green-700">{product.category}</p>}
                 <h2 className="truncate text-sm font-black text-gray-900 sm:text-base">{product.name}</h2>
@@ -286,7 +288,7 @@ export default function ProductsPage() {
             const distance = distanceKm(viewerLocation, crop.seller_latitude, crop.seller_longitude);
             return (
             <article key={crop.id} className="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-              <div className="relative aspect-square bg-green-50">{crop.image_url ? <img src={crop.image_url} alt={crop.crop_name} loading={index < 4 ? 'eager' : 'lazy'} fetchPriority={index < 4 ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Sprout className="h-12 w-12 text-green-200" /></div>}<span className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm ${crop.is_harvested ? 'bg-white/95 text-green-800' : 'bg-sky-50 text-sky-800'}`}><BadgeCheck className="h-3.5 w-3.5" />{crop.is_harvested ? 'Harvested' : 'Coming soon'}</span></div>
+              <div className="relative aspect-square bg-green-50">{crop.image_url ? <img src={marketplaceImageUrl(crop.image_url)} alt={crop.crop_name} loading={index < 4 ? 'eager' : 'lazy'} fetchPriority={index < 4 ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" onError={event => { if (event.currentTarget.src !== crop.image_url) event.currentTarget.src = crop.image_url!; }} /> : <div className="grid h-full place-items-center"><Sprout className="h-12 w-12 text-green-200" /></div>}<span className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm ${crop.is_harvested ? 'bg-white/95 text-green-800' : 'bg-sky-50 text-sky-800'}`}><BadgeCheck className="h-3.5 w-3.5" />{crop.is_harvested ? 'Harvested' : 'Coming soon'}</span></div>
               <div className="p-3 sm:p-4">
                 {crop.grade && <p className="mb-1 truncate text-[10px] font-black uppercase tracking-wide text-green-700">Grade {crop.grade}</p>}
                 <h2 className="truncate text-sm font-black text-gray-900 sm:text-base">{crop.crop_name}</h2>

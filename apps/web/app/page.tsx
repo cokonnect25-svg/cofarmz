@@ -160,7 +160,10 @@ const handleSelectRole = async (role: 'farmer' | 'buyer' | 'supplier' | 'fpo') =
       });
       if (res.ok || res.status === 403) {
         setShowRoleModal(false);
-        if (res.ok) window.location.reload();
+        // Signup may have already confirmed the role before this welcome popup
+        // appears. In that case the API returns 403, so complete the same
+        // post-acknowledgement navigation as a successful role update.
+        window.location.replace('/');
       }
     } catch (err) {
       console.error("Error setting role:", err);
