@@ -22,12 +22,14 @@ export async function GET(request: Request) {
           COUNT(r.id)::INT as review_count,
           COALESCE(m.latitude, u.latitude) as effective_latitude,
           COALESCE(m.longitude, u.longitude) as effective_longitude,
-          COALESCE(m.location, u.location, '') as effective_location
+          COALESCE(m.location, u.location, '') as effective_location,
+          COALESCE(m.contact_phone, u.phone) as owner_phone,
+          COALESCE(u.calling_enabled, true) as owner_calling_enabled
         FROM machinery m
         LEFT JOIN reviews r ON r.machinery_id = m.id
         LEFT JOIN "user" u ON m.owner_id = u.id
         WHERE m.owner_id = ${owner_id}
-        GROUP BY m.id, u.latitude, u.longitude, u.location
+        GROUP BY m.id, u.latitude, u.longitude, u.location, u.phone, u.calling_enabled
         ORDER BY m.created_at DESC
       `;
     } else {
@@ -38,11 +40,13 @@ export async function GET(request: Request) {
           COUNT(r.id)::INT as review_count,
           COALESCE(m.latitude, u.latitude) as effective_latitude,
           COALESCE(m.longitude, u.longitude) as effective_longitude,
-          COALESCE(m.location, u.location, '') as effective_location
+          COALESCE(m.location, u.location, '') as effective_location,
+          COALESCE(m.contact_phone, u.phone) as owner_phone,
+          COALESCE(u.calling_enabled, true) as owner_calling_enabled
         FROM machinery m
         LEFT JOIN reviews r ON r.machinery_id = m.id
         LEFT JOIN "user" u ON m.owner_id = u.id
-        GROUP BY m.id, u.latitude, u.longitude, u.location
+        GROUP BY m.id, u.latitude, u.longitude, u.location, u.phone, u.calling_enabled
         ORDER BY m.created_at DESC
       `;
     }

@@ -728,7 +728,7 @@ const handleCountryChange = (country: string) => {
           </div>
 
           {/* Tab toggle */}
-<div className="flex gap-2 mb-4 overflow-x-auto hide-scrollbar pb-1">
+<div dir="rtl" className="flex gap-2 mb-4 overflow-x-auto hide-scrollbar pb-1 overscroll-x-contain">
   {([
     { key: 'farmers',  label: 'Farmers',   emoji: '🌾', active: 'bg-brand-700'  },
     { key: 'buyers',   label: 'Buyers',    emoji: '🛒', active: 'bg-brand-700'  },
@@ -748,6 +748,7 @@ onClick={() => {
     sessionStorage.removeItem(TYPE_KEY);
   }
 }}
+      dir="ltr"
       className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap flex-shrink-0
         ${searchType === tab.key
           ? `${tab.active} text-white shadow-md`

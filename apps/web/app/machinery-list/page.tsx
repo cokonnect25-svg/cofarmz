@@ -7,6 +7,7 @@ import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
 import { getBrowserPosition } from '@/lib/browser-location';
 import { getApiUrl } from '@/lib/api';
+import { normalizePhoneNumber } from '@/lib/phone';
 
 const SCROLL_KEY = 'machinery_scrollY';
 const FILTERS_KEY = 'machinery_filters';
@@ -337,6 +338,8 @@ export default function MachineryListPage() {
           fuel: item.fuel || null,
           year: item.year || null,
           description: item.description || null,
+          owner_phone: item.owner_phone || null,
+          owner_calling_enabled: item.owner_calling_enabled !== false,
           rating: parseFloat(item.avg_rating) > 0 ? parseFloat(item.avg_rating) : null,
           review_count: item.review_count || 0
         };
@@ -536,8 +539,8 @@ export default function MachineryListPage() {
     )}
 
     {/* Filter Chips */}
-    <section className="mb-6 relative z-10 pl-6">
-        <div className="flex gap-3 overflow-x-auto hide-scrollbar pr-6 pb-2">
+    <section className="mb-6 relative z-10">
+        <div dir="rtl" className="flex gap-3 overflow-x-auto overscroll-x-contain hide-scrollbar px-6 pb-2">
             <button 
               onClick={handleResetFilters}
               className={`px-5 py-2.5 rounded-[14px] text-sm font-bold whitespace-nowrap active:scale-95 transition-transform ${
@@ -755,12 +758,29 @@ export default function MachineryListPage() {
                   <span className="text-gray-400 text-[10px] md:text-sm font-bold">/day</span>
                 </div>
               </div>
-              <button
-                disabled={!!machine.is_unavailable}
-                className={`w-full h-[36px] md:h-[50px] rounded-[12px] md:rounded-[18px] font-black text-[11px] md:text-[14px] transition-all flex items-center justify-center gap-1.5 mt-2 ${machine.is_unavailable ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-md active:scale-95'}`}>
-                {machine.is_unavailable ? 'Not Available' : 'Rent This Equipment'}
-                {!machine.is_unavailable && <i className="ph-bold ph-arrow-right text-sm"></i>}
-              </button>
+              <div className="flex gap-2 mt-2" onClick={e => e.stopPropagation()}>
+                <button
+                  disabled={!!machine.is_unavailable}
+                  onClick={e => { e.stopPropagation(); if (!machine.is_unavailable) saveStateAndNavigate(machine.id); }}
+                  className={`flex-1 min-w-0 h-[36px] md:h-[50px] rounded-[12px] md:rounded-[18px] font-black text-[10px] md:text-[14px] transition-all flex items-center justify-center gap-1 ${machine.is_unavailable ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-md active:scale-95'}`}>
+                  {machine.is_unavailable ? 'Not Available' : 'Rent This Equipment'}
+                  {!machine.is_unavailable && <i className="ph-bold ph-arrow-right text-sm"></i>}
+                </button>
+                <button
+                  type="button"
+                  disabled={!machine.owner_phone || !machine.owner_calling_enabled}
+                  aria-label={machine.owner_calling_enabled === false ? 'Owner has disabled calls' : machine.owner_phone ? 'Call equipment owner' : 'Owner phone number unavailable'}
+                  onClick={e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const phone = normalizePhoneNumber(machine.owner_phone);
+                    if (phone && machine.owner_calling_enabled) window.location.href = `tel:${phone}`;
+                  }}
+                  className="h-[36px] w-11 shrink-0 rounded-[12px] border border-emerald-200 bg-emerald-50 text-emerald-700 flex items-center justify-center transition hover:bg-emerald-100 active:scale-95 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-400 md:h-[50px] md:w-14 md:rounded-[18px]"
+                >
+                  <i className="ph-bold ph-phone text-base md:text-lg"></i>
+                </button>
+              </div>
             </div>
           </div>
         ))}
