@@ -39,7 +39,14 @@ export async function GET(request: Request) {
     }
     const hasYieldDateFilter = Boolean(dateFrom && dateTo);
     const aggregation = hasYieldDateFilter ? await sql`
-      SELECT c.crop_name, COUNT(*)::int AS count
+      SELECT c.crop_name, COUNT(*)::int AS count,
+        COALESCE(SUM(CASE LOWER(TRIM(COALESCE(c.marketplace_unit, '')))
+          WHEN 'kg' THEN c.marketplace_quantity
+          WHEN 'tons' THEN c.marketplace_quantity * 1000
+          WHEN 'quintals' THEN c.marketplace_quantity * 100
+          ELSE 0 END), 0) AS total_weight_kg,
+        COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(c.marketplace_unit, ''))) = 'bags'
+          THEN c.marketplace_quantity ELSE 0 END), 0) AS total_bags
       FROM crops c
       LEFT JOIN "user" u ON u.id = c.user_id
       LEFT JOIN fpo_districts d ON d.id = u.district_id

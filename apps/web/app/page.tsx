@@ -368,18 +368,6 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
 
       {/* ── MAIN CONTENT ── */}
       <div className="max-w-6xl mx-auto px-4 py-7 pb-28 sm:px-8 sm:py-10 sm:pb-28">
-        <section aria-label="Quick access" className="mb-8 grid grid-cols-2 gap-3 sm:mb-10 sm:gap-5">
-          <button onClick={() => router.push('/machinery-list')} className="group flex min-h-28 items-center gap-3 rounded-3xl border border-green-100 bg-white p-4 text-left shadow-[0_8px_30px_rgba(15,23,42,0.05)] transition hover:-translate-y-0.5 hover:border-green-200 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 sm:min-h-32 sm:gap-4 sm:p-5">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-green-500 to-emerald-700 text-white shadow-md sm:h-14 sm:w-14"><i aria-hidden="true" className="ph-fill ph-tractor text-2xl sm:text-3xl"></i></span>
-            <span className="min-w-0 flex-1"><span className="block text-sm font-black text-slate-900 sm:text-base">Equipment</span><span className="mt-1 block text-[11px] leading-snug text-slate-500 sm:text-xs">Browse farm equipment</span></span>
-            <i aria-hidden="true" className="ph-bold ph-arrow-up-right shrink-0 text-green-700 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"></i>
-          </button>
-          <button onClick={() => router.push('/nearby-farmers?type=fpo&fresh=true')} className="group flex min-h-28 items-center gap-3 rounded-3xl border border-blue-100 bg-white p-4 text-left shadow-[0_8px_30px_rgba(15,23,42,0.05)] transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:min-h-32 sm:gap-4 sm:p-5">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-500 to-blue-700 text-white shadow-md sm:h-14 sm:w-14"><i aria-hidden="true" className="ph-fill ph-users-three text-2xl sm:text-3xl"></i></span>
-            <span className="min-w-0 flex-1"><span className="block text-sm font-black text-slate-900 sm:text-base">FPOs</span><span className="mt-1 block text-[11px] leading-snug text-slate-500 sm:text-xs">Find nearby groups</span></span>
-            <i aria-hidden="true" className="ph-bold ph-arrow-up-right shrink-0 text-blue-700 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"></i>
-          </button>
-        </section>
         {/* Profile posts — manual swipe carousel, intentionally no auto-scroll */}
         <section className="mb-9 rounded-[28px] border border-slate-200/60 bg-white/70 p-4 sm:p-6">
           <div className="mb-5 flex items-center justify-between gap-3">
@@ -433,6 +421,20 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
                 <span className="mt-auto inline-flex items-center gap-1 pt-5 text-xs font-bold text-green-700">Explore nearby <i aria-hidden="true" className="ph-bold ph-arrow-right transition-transform group-hover:translate-x-1"></i></span>
               </button>
             ))}
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-5" aria-label="Quick access">
+            <button onClick={() => router.push('/machinery-list')} className="group flex h-full flex-col items-start rounded-[28px] border border-slate-200/60 bg-white p-4 text-left shadow-[0_8px_30px_rgba(15,23,42,0.04)] transition hover:-translate-y-1 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-4 active:scale-[0.98] sm:p-5 lg:p-6">
+              <span className="mb-5 flex h-14 w-14 items-center justify-center rounded-[20px] bg-gradient-to-br from-green-400 to-green-600 text-white shadow-md sm:h-16 sm:w-16"><i aria-hidden="true" className="ph-fill ph-tractor text-3xl"></i></span>
+              <span className="text-lg font-extrabold leading-tight text-slate-900 sm:text-2xl">Equipment</span>
+              <span className="mt-2 text-sm leading-relaxed text-slate-500 sm:text-base">Browse farm equipment.</span>
+              <span className="mt-auto inline-flex items-center gap-1 pt-5 text-xs font-bold text-green-700">Explore equipment <i aria-hidden="true" className="ph-bold ph-arrow-right transition-transform group-hover:translate-x-1"></i></span>
+            </button>
+            <button onClick={() => router.push('/nearby-farmers?type=fpo&fresh=true')} className="group flex h-full flex-col items-start rounded-[28px] border border-slate-200/60 bg-white p-4 text-left shadow-[0_8px_30px_rgba(15,23,42,0.04)] transition hover:-translate-y-1 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-4 active:scale-[0.98] sm:p-5 lg:p-6">
+              <span className="mb-5 flex h-14 w-14 items-center justify-center rounded-[20px] bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-md sm:h-16 sm:w-16"><i aria-hidden="true" className="ph-fill ph-users-three text-3xl"></i></span>
+              <span className="text-lg font-extrabold leading-tight text-slate-900 sm:text-2xl">FPOs</span>
+              <span className="mt-2 text-sm leading-relaxed text-slate-500 sm:text-base">Find nearby farmer producer organizations.</span>
+              <span className="mt-auto inline-flex items-center gap-1 pt-5 text-xs font-bold text-green-700">Explore nearby <i aria-hidden="true" className="ph-bold ph-arrow-right transition-transform group-hover:translate-x-1"></i></span>
+            </button>
           </div>
         </section>
 
