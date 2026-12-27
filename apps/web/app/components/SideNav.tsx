@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { CalendarDays, ChevronRight, LogOut, Menu, MessagesSquare, Package, Tractor, Wheat, X } from 'lucide-react';
+import { CalendarDays, ChevronRight, LogOut, Menu, MessagesSquare, Package, Pencil, Plus, Tractor, Trash2, Wheat, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
@@ -11,6 +11,7 @@ import UserAvatar from '@/app/components/UserAvatar';
 import { fpoFetch } from '@/lib/fpo-fetch';
 
 type MyFpo = { name: string; district: string | null; taluk: string | null };
+type MyCrop = { id: number; crop_name: string; expected_yield_date?: string | null; expected_yield_quantity?: number | null; expected_yield_quantity_uom?: string | null; grade?: string | null };
 
 const quickActions = [
   { href: '/posts', label: 'New Post', icon: 'ph-note-pencil', description: 'Share an update with CoFarmz' },
@@ -27,10 +28,15 @@ interface SideNavProps {
 
 export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavProps) {
   const drawer = useRef<HTMLDialogElement>(null);
+  const cropsDialog = useRef<HTMLDialogElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
   const [myFpo, setMyFpo] = useState<MyFpo | null>(null);
+  const [myCrops, setMyCrops] = useState<MyCrop[]>([]);
+  const [cropsLoading, setCropsLoading] = useState(false);
+  const [cropsError, setCropsError] = useState('');
+  const [deletingCropId, setDeletingCropId] = useState<number | null>(null);
   const { signOut, user } = useAuth();
   const router = useRouter();
 
@@ -39,6 +45,40 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
   const messagesActive = pathname === '/chat';
   const isBuyer = user?.role === 'buyer';
   const closeDrawer = () => drawer.current?.close();
+
+  async function openMyCrops() {
+    closeDrawer();
+    cropsDialog.current?.showModal();
+    if (!user?.id) return;
+    setCropsLoading(true);
+    setCropsError('');
+    try {
+      const response = await fpoFetch(`/api/farmer-crops?user_id=${encodeURIComponent(user.id)}`, { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load crops');
+      setMyCrops(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setCropsError(error instanceof Error ? error.message : 'Could not load crops');
+    } finally {
+      setCropsLoading(false);
+    }
+  }
+
+  async function deleteCrop(crop: MyCrop) {
+    if (!window.confirm(`Delete ${crop.crop_name}?`)) return;
+    setDeletingCropId(crop.id);
+    setCropsError('');
+    try {
+      const response = await fpoFetch(`/api/farmer-crops?id=${crop.id}`, { method: 'DELETE' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not delete crop');
+      setMyCrops(current => current.filter(item => item.id !== crop.id));
+    } catch (error) {
+      setCropsError(error instanceof Error ? error.message : 'Could not delete crop');
+    } finally {
+      setDeletingCropId(null);
+    }
+  }
 
   useEffect(() => {
     if (!isAuthenticated || !user?.id) {
@@ -175,10 +215,10 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
               )}
               {isAuthenticated && (
                 <>
-                  <Link href="/user-profile#current-crops" onClick={closeDrawer} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                  <button type="button" onClick={openMyCrops} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
                     <Wheat size={19} aria-hidden="true" />
                     {isBuyer ? 'My Commodities' : 'My Crops'}
-                  </Link>
+                  </button>
                   <Link href="/farmer-products" onClick={closeDrawer} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
                     <Package size={19} aria-hidden="true" />
                     My Products
@@ -216,6 +256,31 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
               {signOutError && <p role="alert" className="px-3 pt-2 text-xs text-red-700">{signOutError}</p>}
             </footer>
           )}
+        </div>
+      </dialog>
+
+      <dialog
+        ref={cropsDialog}
+        aria-labelledby="my-crops-dialog-title"
+        onClick={event => { if (event.target === event.currentTarget) cropsDialog.current?.close(); }}
+        className="fixed inset-0 m-auto max-h-[85dvh] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl bg-white p-0 text-gray-900 shadow-2xl backdrop:bg-gray-950/50"
+      >
+        <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-green-100 bg-white px-5 py-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-green-100 text-green-800"><Wheat size={20} /></span>
+          <div className="min-w-0 flex-1"><h2 id="my-crops-dialog-title" className="font-black">{isBuyer ? 'My Commodities' : 'My Crops'}</h2><p className="text-xs text-gray-500">{myCrops.length} listed</p></div>
+          <button type="button" aria-label="Close crops" onClick={() => cropsDialog.current?.close()} className="grid size-10 place-items-center rounded-xl text-gray-500 hover:bg-gray-100"><X size={20} /></button>
+        </div>
+        <div className="space-y-3 p-4">
+          {cropsError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{cropsError}</p>}
+          {cropsLoading ? <p className="py-8 text-center text-sm text-gray-500">Loading crops…</p> : myCrops.length ? myCrops.map(crop => (
+            <article key={crop.id} className="flex items-center gap-3 rounded-2xl border border-green-100 bg-green-50/40 p-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-green-700"><i className="ph-bold ph-plant text-lg" aria-hidden="true" /></span>
+              <div className="min-w-0 flex-1"><h3 className="truncate text-sm font-bold text-gray-900">{crop.crop_name}</h3><p className="text-xs text-gray-500">{crop.expected_yield_date ? `Yield ${new Date(crop.expected_yield_date).toLocaleDateString()}` : 'Yield date not set'}{crop.expected_yield_quantity ? ` · ${crop.expected_yield_quantity} ${crop.expected_yield_quantity_uom || 'kg'}` : ''}{crop.grade ? ` · ${crop.grade}` : ''}</p></div>
+              <Link href={`/user-profile?editCrop=${crop.id}`} onClick={() => cropsDialog.current?.close()} aria-label={`Edit ${crop.crop_name}`} className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-green-800 hover:bg-green-100"><Pencil size={16} /></Link>
+              <button type="button" disabled={deletingCropId === crop.id} onClick={() => void deleteCrop(crop)} aria-label={`Delete ${crop.crop_name}`} className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-red-600 hover:bg-red-50 disabled:opacity-50">{deletingCropId === crop.id ? <span className="size-4 animate-spin rounded-full border-2 border-red-200 border-t-red-600" /> : <Trash2 size={16} />}</button>
+            </article>
+          )) : !cropsLoading && <div className="py-8 text-center"><Wheat className="mx-auto mb-2 text-green-300" size={30} /><p className="text-sm font-semibold text-gray-700">No crops added yet</p><p className="mt-1 text-xs text-gray-500">Add a crop to show it on your profile.</p></div>}
+          <Link href="/user-profile?addCrop=true" onClick={() => cropsDialog.current?.close()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-4 text-sm font-bold text-white hover:bg-green-800"><Plus size={18} />Add Crop</Link>
         </div>
       </dialog>
     </>

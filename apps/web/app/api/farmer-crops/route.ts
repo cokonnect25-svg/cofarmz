@@ -282,9 +282,15 @@ export async function DELETE(request: Request) {
   }
 
   try {
+    const actor = await requireActor(request);
+    await ensureSchema();
+    const crop = await sql`SELECT user_id FROM crops WHERE id = ${parseInt(id)}`;
+    if (crop.length === 0) return NextResponse.json({ error: 'Crop not found' }, { status: 404 });
+    if (String(crop[0].user_id) !== String(actor.id)) throw new FpoError('You can only delete your own crops', 403);
     await sql`DELETE FROM crops WHERE id = ${parseInt(id)}`;
     return NextResponse.json({ success: true });
   } catch (error: any) {
+    if (error instanceof FpoError) return fpoError(error);
     console.error('Error deleting crop:', error);
     return NextResponse.json({ error: 'Failed to delete crop' }, { status: 500 });
   }

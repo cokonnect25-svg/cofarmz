@@ -944,6 +944,16 @@ const fetchFollowersCounts = async () => {
     setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 0);
   };
 
+  const requestedEditCropRef = useRef('');
+  useEffect(() => {
+    const cropId = searchParams.get('editCrop');
+    if (!mounted || !cropId || requestedEditCropRef.current === cropId) return;
+    const crop = farmerCrops.find(item => String(item.id) === cropId);
+    if (!crop) return;
+    requestedEditCropRef.current = cropId;
+    handleEditCropClick(crop);
+  }, [mounted, farmerCrops, searchParams]);
+
   const handleEditCropNameChange = (value: string) => {
     setEditCropForm({ ...editCropForm, crop_name: value });
     if (value.trim().length > 0) {
