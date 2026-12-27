@@ -7,7 +7,6 @@ import { fpoFetch } from '@/lib/fpo-fetch';
 import type { MarketQuote } from '@/lib/market-prices';
 import TalukSelect from '@/components/TalukSelect';
 import DistrictSelect from '@/components/DistrictSelect';
-import MyDigitalFpo from '@/components/MyDigitalFpo';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChangeEvent, useEffect, useState, Suspense, useRef, useCallback } from 'react';
 import { useAuth } from '@/hooks/useAuth';
@@ -1377,8 +1376,6 @@ const fetchFollowersCounts = async () => {
         </div>
       </div>
 
-      {userRole === 'farmer' && <MyDigitalFpo key={`${profileData?.district_id || ''}:${profileData?.district || ''}`}/>}
-      {['admin','superadmin','super_admin'].includes(userRole) && <a href="/digital-fpos" className="block m-4 p-4 rounded-xl bg-green-50 text-green-800 font-semibold">Digital FPO groups: messages, members and details</a>}
       {/* Profile header */}
       <div className="bg-white border-b">
         <div className="h-24 bg-gradient-to-r from-green-500 to-green-600"></div>
@@ -1548,7 +1545,7 @@ const fetchFollowersCounts = async () => {
     <p className="font-bold text-lg text-gray-900">{productCount}</p>
     <p className="text-xs text-gray-600">Products</p>
   </button>}
-  {canManageEquipment && <button onClick={() => { if (expandedSection === 'equipment') { setExpandedSection(null); } else { setExpandedSection('equipment'); fetchUserEquipment(); } }} className="cursor-pointer hover:bg-gray-50 p-2 rounded transition">
+  {canManageEquipment && <button id="current-equipment" onClick={() => { if (expandedSection === 'equipment') { setExpandedSection(null); } else { setExpandedSection('equipment'); fetchUserEquipment(); } }} className="cursor-pointer hover:bg-gray-50 p-2 rounded transition">
     <p className="font-bold text-lg text-gray-900">{myEquipment.length}</p>
     <p className="text-xs text-gray-600">Equipment</p>
   </button>}

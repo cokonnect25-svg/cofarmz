@@ -46,6 +46,14 @@ type CropListing = {
 };
 type CropAggregate = { crop_name: string; count: number; total_weight_kg: number | string; total_bags: number | string };
 
+const formatAggregateWeight = (weightKg: number | string) => {
+  const kg = Number(weightKg);
+  if (!Number.isFinite(kg) || kg <= 0) return null;
+  if (kg >= 1000) return { quantity: kg / 1000, unit: 'tons' };
+  if (kg >= 100) return { quantity: kg / 100, unit: 'quintals' };
+  return { quantity: kg, unit: 'kg' };
+};
+
 const PRODUCT_CATEGORIES = ['Grains & cereals', 'Vegetables', 'Fruits', 'Pulses & legumes', 'Seeds', 'Spices', 'Dairy', 'Flowers', 'Other'];
 
 const displayUnit = (unit: string) => unit === 'litre' ? 'L' : unit;
@@ -312,7 +320,7 @@ export default function ProductsPage() {
             <h2 className="text-sm font-black text-green-900">Crop count by crop</h2>
             <p className="text-xs font-semibold text-green-800">Yield date {yieldFrom || 'any'} to {yieldTo || 'any'}{selectedState ? ` · ${selectedState}` : ''}{selectedDistrict ? ` · ${selectedDistrict}` : ''}{talukId ? ` · ${taluks.find(item => String(item.id) === talukId)?.name || 'Selected mandal / taluk'}` : ''}</p>
           </div>
-          {cropAggregation.length ? <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{cropAggregation.map(item => <div key={item.crop_name} className="rounded-2xl border border-green-200 bg-white px-3 py-2.5"><p className="truncate text-sm font-black text-green-950">{item.crop_name}</p><p className="mt-1 text-xs font-semibold text-green-800">{Number(item.count).toLocaleString('en-IN')} batch{Number(item.count) === 1 ? '' : 'es'}{Number(item.total_weight_kg) > 0 && <> · {Number(item.total_weight_kg).toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg</>}{Number(item.total_bags) > 0 && <> · {Number(item.total_bags).toLocaleString('en-IN', { maximumFractionDigits: 2 })} bags</>}</p></div>)}</div> : <p className="mt-2 text-sm text-green-800">No crop listings match these filters.</p>}
+          {cropAggregation.length ? <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{cropAggregation.map(item => { const weight = formatAggregateWeight(item.total_weight_kg); return <div key={item.crop_name} className="rounded-2xl border border-green-200 bg-white px-3 py-2.5"><p className="truncate text-sm font-black text-green-950">{item.crop_name}</p><p className="mt-1 text-xs font-semibold text-green-800">{Number(item.count).toLocaleString('en-IN')} batch{Number(item.count) === 1 ? '' : 'es'}{weight && <> · {weight.quantity.toLocaleString('en-IN', { maximumFractionDigits: 2 })} {weight.unit}</>}{Number(item.total_bags) > 0 && <> · {Number(item.total_bags).toLocaleString('en-IN', { maximumFractionDigits: 2 })} bags</>}</p></div>; })}</div> : <p className="mt-2 text-sm text-green-800">No crop listings match these filters.</p>}
         </div>}
         {!loadingCrops && !cropError && <p className="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">{cropListings.length} crop batch{cropListings.length === 1 ? '' : 'es'} available</p>}
         {cropError ? <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">{cropError}<button onClick={() => loadCropListings(search)} className="ml-2 font-bold underline">Try again</button></div>

@@ -5,9 +5,10 @@ import Link from 'next/link';
 import FpoGroupChat from '@/components/FpoGroupChat';
 import FpoProfileActions from '@/components/FpoProfileActions';
 import type { FpoContact } from '@/lib/fpo-profile';
-import { ArrowLeft, ArrowUpRight, Building2, CheckCheck, ChevronRight, MapPin, MessageCircle, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Building2, CheckCheck, ChevronRight, Info, MapPin, MessageCircle, RefreshCw, Search, X } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { fpoFetch } from '@/lib/fpo-fetch';
+import FpoGroupInfo from '@/components/FpoGroupInfo';
 
 type Profile = FpoContact & { id: string; name: string; state: string; district: string; taluk?: string; status: string };
 type Assignment = { name: string; digital_fpo_id: string; assignment_status: string; district: string; taluk?: string; state: string };
@@ -28,6 +29,7 @@ export default function FarmerFpo({ mode }: { mode: 'directory' | 'group' | 'thr
   const [mine, setMine] = useState<Assignment | null>(null);
   const [selected, setSelected] = useState<Profile | null>(null);
   const [open, setOpen] = useState(mode !== 'directory');
+  const [showGroupInfo, setShowGroupInfo] = useState(false);
   useEffect(()=>{if(new URLSearchParams(window.location.search).get('fpoGroup')==='1')setOpen(true);},[]);
   const [messages, setMessages] = useState<Update[]>([]);
   const [unread, setUnread] = useState(0);
@@ -98,9 +100,10 @@ export default function FarmerFpo({ mode }: { mode: 'directory' | 'group' | 'thr
     if (!mine || mine.assignment_status !== 'assigned') return <section className="mx-6 mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-5"><h2 className="font-bold">Your FPO group is not available yet</h2><p className="mt-2 text-sm">{mine?.assignment_status==='inactive_fpo' ? 'Your saved FPO membership is not currently eligible for group access. Ask your admin to check the FPO status and your district assignment.' : mine?.assignment_status==='pending_fpo' ? 'Select your Mandal / Taluk in your profile. Farmers join their mandal/taluk FPO; district FPOs provide the management overview.' : 'No active FPO assignment was returned for your account. Check your saved state, district and mandal/taluk in your profile.'}</p><div className="mt-3 flex gap-4"><Link href="/user-profile" className="text-sm font-bold text-brand-700">Check my profile</Link><button onClick={()=>setRetry(n=>n+1)} className="text-sm font-bold text-brand-700">Refresh assignment</button></div></section>;
     if(mode === 'group') return <Link href="/fpo-group" className="flex items-center gap-3 border-b border-gray-100 px-6 py-4 hover:bg-gray-50"><span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700"><Building2 size={26}/></span><span className="min-w-0 flex-1"><strong className="block truncate text-gray-900">{title(mine)}</strong><span className="block truncate text-sm text-gray-500">Farmer group ? Tap to chat</span></span>{unread>0&&<span className="rounded-full bg-brand-600 px-2 py-1 text-xs text-white">{unread}</span>}<ChevronRight size={18} className="text-gray-400"/></Link>;
     return <section className="flex h-full min-h-0 flex-col bg-[#efeae2]">
-      <header className="flex shrink-0 items-center gap-3 bg-brand-700 px-4 py-3 text-white"><Link href="/chat" aria-label="Back to Messages"><ArrowLeft size={24}/></Link><span className="rounded-full bg-white/20 p-2"><Building2 size={24}/></span><div className="min-w-0"><h1 className="truncate font-bold">{title(mine)}</h1><p className="text-xs text-white/80">Farmers in your assigned FPO</p></div></header>
+      <header className="flex shrink-0 items-center gap-3 bg-brand-700 px-4 py-3 text-white"><Link href="/chat" aria-label="Back to Messages"><ArrowLeft size={24}/></Link><span className="rounded-full bg-white/20 p-2"><Building2 size={24}/></span><div className="min-w-0 flex-1"><h1 className="truncate font-bold">{title(mine)}</h1><p className="text-xs text-white/80">Farmers in your assigned FPO</p></div><button type="button" onClick={() => setShowGroupInfo(true)} aria-label="View group members and media" className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><Info size={21}/></button></header>
       {announcementError&&<p className="px-4 text-xs text-gray-500">{announcementError}</p>}
       <FpoGroupChat key={`${userId}:${mine.digital_fpo_id}`} fpoId={mine.digital_fpo_id} userId={userId} announcements={messages}/>
+      {showGroupInfo && <FpoGroupInfo fpoId={mine.digital_fpo_id} title={title(mine)} onClose={() => setShowGroupInfo(false)}/>}
     </section>;
   }
 

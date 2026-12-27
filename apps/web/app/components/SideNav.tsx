@@ -1,12 +1,16 @@
 ﻿'use client';
 
-import { CalendarDays, ChevronRight, LogOut, Menu, MessagesSquare, Tractor, Wheat, X } from 'lucide-react';
+import { CalendarDays, ChevronRight, LogOut, Menu, MessagesSquare, Package, Tractor, Wheat, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import BookingRequestBadge from '@/app/components/BookingRequestBadge';
 import { useBookingRequests } from '@/hooks/useBookingRequests';
+import UserAvatar from '@/app/components/UserAvatar';
+import { fpoFetch } from '@/lib/fpo-fetch';
+
+type MyFpo = { name: string; district: string | null; taluk: string | null };
 
 const quickActions = [
   { href: '/posts', label: 'New Post', icon: 'ph-note-pencil', description: 'Share an update with CoFarmz' },
@@ -26,13 +30,34 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
   const [isOpen, setIsOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
-  const { signOut } = useAuth();
+  const [myFpo, setMyFpo] = useState<MyFpo | null>(null);
+  const { signOut, user } = useAuth();
   const router = useRouter();
 
   const { pendingCount, refreshRequests } = useBookingRequests();
   const bookingsActive = pathname === '/bookings';
   const messagesActive = pathname === '/chat';
+  const isBuyer = user?.role === 'buyer';
   const closeDrawer = () => drawer.current?.close();
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) {
+      setMyFpo(null);
+      return;
+    }
+    const controller = new AbortController();
+    fpoFetch('/api/digital-fpos', { cache: 'no-store', signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error('Could not load FPO group');
+        const data = await response.json();
+        const mine = data?.mine;
+        if (mine?.assignment_status === 'assigned') {
+          setMyFpo({ name: mine.name || '', district: mine.district || null, taluk: mine.taluk || null });
+        } else setMyFpo(null);
+      })
+      .catch(() => { if (!controller.signal.aborted) setMyFpo(null); });
+    return () => controller.abort();
+  }, [isAuthenticated, user?.id]);
 
   async function handleSignOut() {
     setIsSigningOut(true);
@@ -86,9 +111,17 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
           }}
         >
           <header className="border-b border-green-100 bg-green-50" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-            <div className="flex items-center gap-3 px-4 py-4">
-              <img src="/assets/cofarmz-logo.png" alt="" className="size-10 rounded-full border border-green-200 bg-white object-cover" />
-              <h2 id="cofarmz-side-nav-title" className="flex-1 text-lg font-black tracking-tight text-green-950">CoFarmz</h2>
+            <div className="flex items-start gap-3 px-4 py-4">
+              <div className="min-w-0 flex-1">
+                <Link href="/user-profile" onClick={closeDrawer} aria-current={pathname === '/user-profile' ? 'page' : undefined} className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                  <UserAvatar image={user?.image || ''} name={user?.name || 'My Profile'} size={40} className="size-10 shrink-0 rounded-full border border-green-200 bg-white object-cover" />
+                  <h2 id="cofarmz-side-nav-title" className="truncate text-base font-black tracking-tight text-green-950">{user?.name || 'My Profile'}</h2>
+                </Link>
+                {myFpo && <Link href="/fpo-group" onClick={closeDrawer} className="mt-2 flex min-w-0 items-center gap-2 rounded-lg pl-[52px] text-xs font-bold text-green-800 hover:text-green-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                  <i aria-hidden="true" className="ph-fill ph-users-three shrink-0 text-base" />
+                  <span className="truncate">{myFpo.taluk || myFpo.district ? `${myFpo.taluk || myFpo.district} Digital FPO` : myFpo.name || 'My FPO group'}</span>
+                </Link>}
+              </div>
               <button
                 type="button"
                 aria-label="Close navigation menu"
@@ -142,13 +175,17 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
               )}
               {isAuthenticated && (
                 <>
-                  <Link href="/user-profile#profile-crops" onClick={closeDrawer} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                  <Link href="/user-profile#current-crops" onClick={closeDrawer} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
                     <Wheat size={19} aria-hidden="true" />
-                    My Crops
+                    {isBuyer ? 'My Commodities' : 'My Crops'}
                   </Link>
-                  <Link href="/user-profile#profile-equipment" onClick={closeDrawer} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                  <Link href="/farmer-products" onClick={closeDrawer} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                    <Package size={19} aria-hidden="true" />
+                    My Products
+                  </Link>
+                  <Link href="/user-profile#current-equipment" onClick={closeDrawer} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
                     <Tractor size={19} aria-hidden="true" />
-                    My Equipments
+                    My Equipment
                   </Link>
                 </>
               )}

@@ -7,7 +7,6 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import { getApiUrl } from '@/lib/api';
 import { fpoFetch as authenticatedFetch } from '@/lib/fpo-fetch';
 import { Bell, MessageCircleMore } from 'lucide-react';
-import UserAvatar from '@/app/components/UserAvatar';
 import SideNav from '@/app/components/SideNav';
 import GooglePlayBadge from '@/app/components/GooglePlayBadge';
 
@@ -64,7 +63,6 @@ export default function TopNav() {
   const [showNotifPanel, setShowNotifPanel] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [profileImage, setProfileImage] = useState<string | null>(null);
 
   const notifRef = useRef<HTMLDivElement>(null);
   // Add this state near the other notification states
@@ -74,19 +72,6 @@ const [pendingCount, setPendingCount] = useState(0);
   useEffect(() => {
     const match = document.cookie.match(/googtrans=\/en\/([a-z]+)/);
     if (match) setSelectedLang(match[1]);
-  }, []);
-
-  // Sync profile image and listen for updates
-  useEffect(() => {
-    setProfileImage(user?.image || null);
-  }, [user?.image]);
-
-  useEffect(() => {
-    const handler = (e: any) => {
-      if (e.detail?.image) setProfileImage(e.detail.image);
-    };
-    window.addEventListener('profileImageUpdated', handler);
-    return () => window.removeEventListener('profileImageUpdated', handler);
   }, []);
 
   useEffect(() => {
@@ -429,21 +414,6 @@ const handleOpenNotifPanel = () => {
 )}
                 </div>
 
-                <div className="hidden md:block w-px h-6 bg-gray-200" />
-
-                <Link
-                  href="/user-profile"
-                  aria-label="My Profile"
-                  aria-current={pathname === '/user-profile' ? 'page' : undefined}
-                  className="flex size-10 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700"
-                >
-                  <UserAvatar
-                    image={profileImage}
-                    name={user?.name || 'Profile'}
-                    size={32}
-                    className="size-8 rounded-full object-cover ring-2 ring-green-100"
-                  />
-                </Link>
               </>
             ) : (
               <div className="flex items-center gap-2">
