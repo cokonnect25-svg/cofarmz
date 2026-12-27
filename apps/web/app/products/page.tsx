@@ -44,6 +44,7 @@ type CropListing = {
   district: string | null;
   taluk: string | null;
 };
+type CropAggregate = { crop_name: string; count: number };
 
 const PRODUCT_CATEGORIES = ['Grains & cereals', 'Vegetables', 'Fruits', 'Pulses & legumes', 'Seeds', 'Spices', 'Dairy', 'Flowers', 'Other'];
 
@@ -66,6 +67,8 @@ export default function ProductsPage() {
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [cropListings, setCropListings] = useState<CropListing[]>([]);
+  const [cropAggregation, setCropAggregation] = useState<CropAggregate[]>([]);
+  const [showCropAggregation, setShowCropAggregation] = useState(false);
   const [activeTab, setActiveTab] = useState<'products' | 'crops'>('products');
   const [cropSort, setCropSort] = useState('newest');
   const [search, setSearch] = useState('');
@@ -173,8 +176,11 @@ export default function ProductsPage() {
       const response = await fetch(getApiUrl(`/api/farmer-crops/marketplace${suffix}`));
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not load crop listings');
-      setCropListings(Array.isArray(data) ? data : []);
+      setCropListings(Array.isArray(data) ? data : Array.isArray(data.crops) ? data.crops : []);
+      setCropAggregation(Array.isArray(data.aggregation) ? data.aggregation : []);
     } catch (err) {
+      setCropListings([]);
+      setCropAggregation([]);
       setCropError(err instanceof Error ? err.message : 'Could not load crop listings');
     } finally {
       setLoadingCrops(false);
@@ -297,6 +303,17 @@ export default function ProductsPage() {
           );})}
         </div>}
       </section> : <section className="mx-auto max-w-6xl p-3 sm:p-6">
+        {yieldFrom && yieldTo && <label className="mb-4 flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-bold text-green-900">
+          <input type="checkbox" checked={showCropAggregation} onChange={event => setShowCropAggregation(event.target.checked)} className="h-4 w-4 rounded border-green-400 text-green-700 focus:ring-green-600" />
+          aggregate for the selected yield date range
+        </label>}
+        {yieldFrom && yieldTo && showCropAggregation && !loadingCrops && !cropError && <div className="mb-4 rounded-2xl border border-green-200 bg-green-50 p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-black text-green-900">Crop count by crop</h2>
+            <p className="text-xs font-semibold text-green-800">Yield date {yieldFrom || 'any'} to {yieldTo || 'any'}{selectedState ? ` · ${selectedState}` : ''}{selectedDistrict ? ` · ${selectedDistrict}` : ''}{talukId ? ` · ${taluks.find(item => String(item.id) === talukId)?.name || 'Selected mandal / taluk'}` : ''}</p>
+          </div>
+          {cropAggregation.length ? <div className="mt-3 flex flex-wrap gap-2">{cropAggregation.map(item => <span key={item.crop_name} className="rounded-full border border-green-200 bg-white px-3 py-1.5 text-xs font-bold text-green-900">{item.crop_name}: {Number(item.count).toLocaleString('en-IN')}</span>)}</div> : <p className="mt-2 text-sm text-green-800">No crop listings match these filters.</p>}
+        </div>}
         {!loadingCrops && !cropError && <p className="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">{cropListings.length} crop batch{cropListings.length === 1 ? '' : 'es'} available</p>}
         {cropError ? <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">{cropError}<button onClick={() => loadCropListings(search)} className="ml-2 font-bold underline">Try again</button></div>
         : loadingCrops ? <div className="grid grid-cols-2 gap-3 sm:gap-5">{[1,2,3,4].map(item => <div key={item} className="overflow-hidden rounded-2xl bg-white"><div className="aspect-square animate-pulse bg-gray-200" /><div className="space-y-2 p-3"><div className="h-4 w-3/4 animate-pulse rounded bg-gray-200" /><div className="h-3 w-1/2 animate-pulse rounded bg-gray-100" /></div></div>)}</div>

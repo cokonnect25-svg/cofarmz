@@ -10,17 +10,6 @@ import WeatherFarmer from './components/WeatherFarmer';
 import UserAvatar from '@/app/components/UserAvatar';
 import PostCard, { SocialPost } from '@/app/components/PostCard';
 
-interface Machinery {
-  id: string;
-  name: string;
-  model: string;
-  daily_rate: number;
-  image_url: string;
-  location: string;
-  year: number;
-  is_unavailable: boolean;
-}
-
 interface Farmer {
   id: string;
   name: string;
@@ -47,27 +36,13 @@ interface UserProfile {
   location: string;
 }
 
-const CATEGORIES = [
-  { label: 'All', icon: 'ph-squares-four' },
-  { label: 'Tractors', icon: 'ph-tractor' },
-  { label: 'Harvesters', icon: 'ph-plant' },
-  { label: 'Implements', icon: 'ph-wrench' },
-  { label: 'Sprayers', icon: 'ph-drop' },
-  { label: 'Loaders', icon: 'ph-truck' },
-];
-
-
 function HomePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const { user, isAuthenticated, loading } = useAuth();
   const [mounted, setMounted] = useState(false);
-  const [machinery, setMachinery] = useState<Machinery[]>([]);
-  const [loadingMachinery, setLoadingMachinery] = useState(true);
   const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [favorites, setFavorites] = useState<Set<string>>(new Set());
 
   // New matching states
   const [weatherPosition, setWeatherPosition] = useState<{ uid: string; latitude: number; longitude: number } | null>(null);
@@ -296,20 +271,6 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
           }
         });
 
-      // Existing Machinery & Favorites fetches
-      fetch(getApiUrl(`/api/machinery/featured`))
-        .then(r => r.ok ? r.json() : [])
-        .then(data => setMachinery(Array.isArray(data) ? data : []))
-        .catch(() => setMachinery([]))
-        .finally(() => setLoadingMachinery(false));
-
-      fetch(getApiUrl(`/api/machinery/favorites`), { headers: { 'x-user-id': uid } })
-        .then(r => r.ok ? r.json() : { favorites: [] })
-        .then(data => {
-          const ids = (data.favorites || []).map((f: any) => f.id || f.machinery_id);
-          setFavorites(new Set(ids));
-        })
-        .catch(() => { });
     }
   }, [isAuthenticated, user?.id]);
 
@@ -364,31 +325,6 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
     }
   };
 
-  const toggleFavorite = async (id: string) => {
-    const uid = user?.id;
-    if (!uid) return;
-    // Optimistic update
-    setFavorites(prev => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-    // Save to DB
-    try {
-      await fetch(getApiUrl(`/api/machinery/${id}/favorite`), {
-        method: 'POST',
-        headers: { 'x-user-id': user.id },
-      });
-    } catch {
-      // Revert on error
-      setFavorites(prev => {
-        const next = new Set(prev);
-        next.has(id) ? next.delete(id) : next.add(id);
-        return next;
-      });
-    }
-  };
-
   const effectiveUser = user;
   const live = user && weatherPosition?.uid === String(user.id) ? weatherPosition : null;
   const saved = user && String(userProfile?.id) === String(user.id) ? userProfile : null;
@@ -408,10 +344,6 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
 
   // If not authenticated, show nothing (redirect is happening)
   if (!isAuthenticated) return null;
-
-  const filteredMachinery = selectedCategory === 'All'
-    ? machinery
-    : machinery.filter(m => m.name.toLowerCase().includes(selectedCategory.toLowerCase()));
 
   return (
     <div className="min-h-[100dvh] bg-[#f6f8f4]">
@@ -436,6 +368,18 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
 
       {/* ── MAIN CONTENT ── */}
       <div className="max-w-6xl mx-auto px-4 py-7 pb-28 sm:px-8 sm:py-10 sm:pb-28">
+        <section aria-label="Quick access" className="mb-8 grid grid-cols-2 gap-3 sm:mb-10 sm:gap-5">
+          <button onClick={() => router.push('/machinery-list')} className="group flex min-h-28 items-center gap-3 rounded-3xl border border-green-100 bg-white p-4 text-left shadow-[0_8px_30px_rgba(15,23,42,0.05)] transition hover:-translate-y-0.5 hover:border-green-200 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 sm:min-h-32 sm:gap-4 sm:p-5">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-green-500 to-emerald-700 text-white shadow-md sm:h-14 sm:w-14"><i aria-hidden="true" className="ph-fill ph-tractor text-2xl sm:text-3xl"></i></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-black text-slate-900 sm:text-base">Equipment</span><span className="mt-1 block text-[11px] leading-snug text-slate-500 sm:text-xs">Browse farm equipment</span></span>
+            <i aria-hidden="true" className="ph-bold ph-arrow-up-right shrink-0 text-green-700 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"></i>
+          </button>
+          <button onClick={() => router.push('/nearby-farmers?type=fpo&fresh=true')} className="group flex min-h-28 items-center gap-3 rounded-3xl border border-blue-100 bg-white p-4 text-left shadow-[0_8px_30px_rgba(15,23,42,0.05)] transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:min-h-32 sm:gap-4 sm:p-5">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-500 to-blue-700 text-white shadow-md sm:h-14 sm:w-14"><i aria-hidden="true" className="ph-fill ph-users-three text-2xl sm:text-3xl"></i></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-black text-slate-900 sm:text-base">FPOs</span><span className="mt-1 block text-[11px] leading-snug text-slate-500 sm:text-xs">Find nearby groups</span></span>
+            <i aria-hidden="true" className="ph-bold ph-arrow-up-right shrink-0 text-blue-700 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"></i>
+          </button>
+        </section>
         {/* Profile posts — manual swipe carousel, intentionally no auto-scroll */}
         <section className="mb-9 rounded-[28px] border border-slate-200/60 bg-white/70 p-4 sm:p-6">
           <div className="mb-5 flex items-center justify-between gap-3">
@@ -490,150 +434,6 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
               </button>
             ))}
           </div>
-          <button onClick={() => router.push('/nearby-farmers?type=fpo&fresh=true')} className="mt-5 flex w-full items-center justify-between gap-3 rounded-2xl border border-green-100 bg-green-50 px-5 py-4 text-left text-sm font-bold text-green-800 hover:bg-green-100 focus-visible:outline-green-600">
-            <span className="flex items-center gap-2"><i aria-hidden="true" className="ph-fill ph-users-three text-xl"></i>Explore nearby FPOs</span>
-            <i aria-hidden="true" className="ph-bold ph-arrow-right"></i>
-          </button>
-        </section>
-
-
-        {/* Equipment Grid */}
-        <section className="mb-12">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-green-700">Ready for your next harvest</p>
-              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Top Picks Near You</h2>
-              <p className="text-gray-500 text-sm mt-1">Top-rated machinery available near you</p>
-            </div>
-          </div>
-
-        {/* Category Tabs */}
-        <div className="flex items-center gap-2 mb-6 overflow-x-auto hide-scrollbar pb-2">
-          {CATEGORIES.map(cat => (
-            <button key={cat.label}
-              onClick={() => setSelectedCategory(cat.label)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap transition-all border ${selectedCategory === cat.label
-                ? 'bg-brand-600 text-white border-brand-600 shadow-md shadow-brand-600/20'
-                : 'bg-white text-gray-600 border-gray-200 hover:border-brand-300 hover:text-brand-600'
-                }`}>
-              <i className={`ph-fill ${cat.icon} text-base`}></i>
-              {cat.label}
-            </button>
-          ))}
-          <button
-            onClick={() => router.push('/machinery-list')}
-            className="ml-auto flex items-center gap-1.5 text-sm font-bold text-brand-600 hover:text-brand-700 whitespace-nowrap">
-            View all <i className="ph-bold ph-arrow-right"></i>
-          </button>
-        </div>
-
-          {loadingMachinery ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="bg-white rounded-2xl overflow-hidden animate-pulse">
-                  <div className="h-52 bg-gray-200"></div>
-                  <div className="p-5 space-y-3">
-                    <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-                    <div className="h-3 bg-gray-200 rounded w-1/2"></div>
-                    <div className="h-8 bg-gray-200 rounded"></div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : filteredMachinery.length === 0 ? (
-            <div className="bg-white rounded-3xl px-5 py-10 text-center border border-dashed border-gray-200">
-              <div className="w-16 h-16 bg-brand-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                <i className="ph-bold ph-tractor text-3xl text-brand-400"></i>
-              </div>
-              <h3 className="text-lg font-bold text-gray-900 mb-2">No Equipment Found</h3>
-              <p className="text-gray-500 text-sm mb-6">Be the first to list your equipment!</p>
-              <button onClick={() => router.push('/rent-machinery')}
-                className="bg-brand-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-brand-700 transition-colors">
-                + List Your Equipment
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredMachinery.map(item => (
-                <div key={item.id}
-                  className={`bg-white rounded-2xl overflow-hidden shadow-soft transition-all duration-300 group border border-gray-100 ${item.is_unavailable ? 'opacity-60 cursor-not-allowed' : 'hover:shadow-float cursor-pointer'}`}
-                  onClick={() => { if (!item.is_unavailable) router.push(`/machinery-details?id=${item.id}`); }}>
-                  {/* Image */}
-                  <div className="relative h-52 overflow-hidden bg-gradient-to-br from-green-50 to-emerald-100">
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-                      <div className="w-14 h-14 rounded-full bg-white/70 flex items-center justify-center shadow-sm">
-                        <i className="ph-bold ph-tractor text-3xl text-green-400"></i>
-                      </div>
-                      <span className="text-xs text-green-600 font-semibold">No Image</span>
-                    </div>
-                    {item.image_url && (
-                      <img
-                        src={item.image_url}
-                        alt={item.name}
-                        draggable={false}
-                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 pointer-events-none select-none"
-                        onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                        onContextMenu={(e) => e.preventDefault()}
-                      />
-                    )}
-
-                    <button
-                      onClick={e => { e.stopPropagation(); toggleFavorite(item.id); }}
-                      className="absolute top-3 right-3 w-9 h-9 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-sm hover:scale-110 transition-transform">
-                      <i className={`${favorites.has(item.id) ? 'ph-fill text-red-500' : 'ph text-gray-400'} ph-heart text-lg`}></i>
-                    </button>
-                    <div className="absolute bottom-3 left-3 bg-brand-600/90 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-1 rounded-md">
-                      {item.year}
-                    </div>
-                  </div>
-
-                  {/* Info */}
-                  <div className="p-5">
-                    <div className="flex items-center justify-between mb-1">
-                      <h3 className="font-bold text-gray-900 text-base leading-tight">{item.name}</h3>
-                      {item.is_unavailable ? (
-                        <span className="text-[10px] font-bold text-red-500 bg-red-50 border border-red-100 px-2 py-0.5 rounded-full flex-shrink-0 ml-2">Not Available</span>
-                      ) : (
-                        <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse flex-shrink-0 ml-2"></span>
-                      )}
-                    </div>
-                    <p className="text-sm text-gray-400 mb-3">{item.model}</p>
-                    <div className="flex items-center gap-1.5 text-xs text-gray-400 mb-4">
-                      <i className="ph ph-map-pin text-brand-500"></i>
-                      <span>{item.location}</span>
-                    </div>
-                    <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-                      <div>
-                        <span className="text-2xl font-black text-gray-900">₹{Number(item.daily_rate).toLocaleString()}</span>
-                        <span className="text-xs text-gray-400 font-medium"> / day</span>
-                      </div>
-                      <button
-                        disabled={!!item.is_unavailable}
-                        onClick={e => { e.stopPropagation(); if (!item.is_unavailable) router.push(`/machinery-details?id=${item.id}`); }}
-                        className={`px-4 py-2 rounded-xl text-sm font-bold transition-colors ${item.is_unavailable ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-brand-600 text-white hover:bg-brand-700 shadow-md shadow-brand-600/20'}`}>
-                        {item.is_unavailable ? 'Unavailable' : 'Rent Now'}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* ── CTA BANNER ── */}
-        <section className="bg-gradient-to-r from-brand-800 to-brand-600 rounded-3xl p-8 md:p-12 text-white flex flex-col md:flex-row items-center justify-between gap-6 mb-12 overflow-hidden relative">
-          <div className="absolute right-0 top-0 w-64 h-64 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2"></div>
-          <div className="relative">
-            <span className="bg-accent text-white text-xs font-black uppercase px-3 py-1 rounded-full mb-3 inline-block">Equipment for your farm</span>
-            <h3 className="text-2xl md:text-3xl font-black mb-2">Make every season count</h3>
-            <p className="text-brand-100 text-sm">Find the right equipment for your farm, all in one place.</p>
-          </div>
-          <button
-            onClick={() => router.push('/machinery-list')}
-            className="relative bg-white text-brand-800 px-8 py-4 rounded-2xl font-black text-sm hover:bg-brand-50 transition-colors shadow-lg whitespace-nowrap flex items-center gap-2">
-            Explore equipment <i className="ph-bold ph-arrow-right"></i>
-          </button>
         </section>
 
 

@@ -37,6 +37,33 @@ export async function GET(request: Request) {
       const grades = await sql`SELECT DISTINCT TRIM(grade) AS grade FROM crops WHERE NULLIF(TRIM(grade), '') IS NOT NULL AND COALESCE(is_marketplace_listed, false) = true AND COALESCE(is_marketplace_sold, false) = false ORDER BY grade`;
       return NextResponse.json(grades.map(row => row.grade));
     }
+    const hasYieldDateFilter = Boolean(dateFrom && dateTo);
+    const aggregation = hasYieldDateFilter ? await sql`
+      SELECT c.crop_name, COUNT(*)::int AS count
+      FROM crops c
+      LEFT JOIN "user" u ON u.id = c.user_id
+      LEFT JOIN fpo_districts d ON d.id = u.district_id
+      LEFT JOIN fpo_taluks t ON t.id = u.taluk_id
+      WHERE COALESCE(c.is_marketplace_listed, false) = true
+        AND COALESCE(c.is_marketplace_sold, false) = false
+        AND c.expected_yield_date IS NOT NULL
+        AND (${dateFrom} = '' OR c.expected_yield_date >= NULLIF(${dateFrom}, '')::date)
+        AND (${dateTo} = '' OR c.expected_yield_date <= NULLIF(${dateTo}, '')::date)
+        AND (${state} = '' OR d.state = ${state})
+        AND (${district} = '' OR d.district = ${district})
+        AND (${talukId} = '' OR u.taluk_id::text = ${talukId})
+        AND (${grade} = '' OR LOWER(TRIM(COALESCE(c.grade, ''))) = LOWER(TRIM(${grade})))
+        AND (${minQuantity} = '' OR (${quantityUnit} <> '' AND c.marketplace_quantity >= NULLIF(${minQuantity}, '')::numeric))
+        AND (${quantityUnit} = '' OR LOWER(COALESCE(c.marketplace_unit, '')) = LOWER(${quantityUnit}))
+        AND (${search} = '' OR LOWER(TRIM(COALESCE(c.crop_name, ''))) LIKE LOWER(${`%${search}%`})
+          OR COALESCE(c.marketplace_comment, '') ILIKE ${`%${search}%`}
+          OR COALESCE(u.name, '') ILIKE ${`%${search}%`}
+          OR COALESCE(u.location, '') ILIKE ${`%${search}%`}
+          OR COALESCE(d.district, '') ILIKE ${`%${search}%`}
+          OR COALESCE(t.name, '') ILIKE ${`%${search}%`})
+      GROUP BY c.crop_name
+      ORDER BY COUNT(*) DESC, c.crop_name
+    ` : [];
     const crops = await sql`
       SELECT c.id, c.user_id, c.crop_name, c.image_url, c.grade,
              (COALESCE(c.is_harvested, false) OR COALESCE(c.expected_yield_date < CURRENT_DATE, false)) AS is_harvested,
@@ -78,7 +105,7 @@ export async function GET(request: Request) {
                c.created_at DESC
       LIMIT 200
     `;
-    return NextResponse.json(crops, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ crops, aggregation, hasYieldDateFilter }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Marketplace crops unavailable', error instanceof Error ? error.name : 'UnknownError');
     return NextResponse.json({ error: 'Could not load crop listings' }, { status: 503 });
