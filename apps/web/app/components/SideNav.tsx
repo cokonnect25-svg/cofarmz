@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { CalendarDays, ChevronRight, LogOut, Menu, MessagesSquare, Package, Pencil, Plus, Tractor, Trash2, Wheat, X } from 'lucide-react';
+import { BookOpen, CalendarDays, ChevronRight, LogOut, Menu, MessagesSquare, Package, Pencil, Plus, Tractor, Trash2, Wheat, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
@@ -226,6 +226,10 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
                   <Link href="/user-profile#current-equipment" onClick={closeDrawer} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
                     <Tractor size={19} aria-hidden="true" />
                     My Equipment
+                  </Link>
+                  <Link href="/reels" onClick={closeDrawer} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                    <BookOpen size={19} aria-hidden="true" />
+                    My Tales
                   </Link>
                 </>
               )}

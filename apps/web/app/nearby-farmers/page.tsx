@@ -138,6 +138,11 @@ function NearbyFarmersContent() {
   const [farmers, setFarmers]         = useState<Farmer[]>([]);
   const [loadingFarmers, setLoadingFarmers] = useState(false);
   const [showFilter, setShowFilter]   = useState(false);
+  const [locations, setLocations] = useState<Array<{ state: string; district: string }>>([]);
+  const [selectedState, setSelectedState] = useState('');
+  const [selectedDistrict, setSelectedDistrict] = useState('');
+  const [taluks, setTaluks] = useState<Array<{ id: number; name: string }>>([]);
+  const [selectedTaluk, setSelectedTaluk] = useState('');
  const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(() => {
   // Try to restore from sessionStorage first (instant, no async wait)
   if (typeof window !== 'undefined') {
@@ -254,6 +259,15 @@ const onlineStatuses = useOnlineStatuses(farmerIds);
   useEffect(() => { filtersRef.current = filters; }, [filters]);
 
   const today = new Date().toISOString().split('T')[0];
+
+  useEffect(() => {
+    fetch(getApiUrl('/api/fpo-locations')).then(response => response.json()).then(data => setLocations(Array.isArray(data) ? data : [])).catch(() => setLocations([]));
+  }, []);
+
+  useEffect(() => {
+    if (!selectedState || !selectedDistrict) { setTaluks([]); return; }
+    fetch(getApiUrl(`/api/fpo-taluks?state=${encodeURIComponent(selectedState)}&district=${encodeURIComponent(selectedDistrict)}`)).then(response => response.json()).then(data => setTaluks(Array.isArray(data) ? data : [])).catch(() => setTaluks([]));
+  }, [selectedState, selectedDistrict]);
 
   const availableCrops = useMemo(() => {
   const seen = new Set<string>();
@@ -597,6 +611,9 @@ const fetchNearbyFarmers = async (
       if (user?.id) params.append('currentUserId', user.id);
       if (f.enableDistance) params.append('distance', f.distance.toString());
       if (f.country && f.country !== 'All countries') params.append('country', f.country);
+      if (selectedState) params.append('state', selectedState);
+      if (selectedDistrict) params.append('district', selectedDistrict);
+      if (selectedTaluk) params.append('talukId', selectedTaluk);
       params.append('minRating', f.minRating.toString());
       if (f.crops.length     > 0) params.append('crops',     f.crops.join(','));
       if (f.equipment.length > 0) params.append('equipment', f.equipment.join(','));
@@ -667,6 +684,52 @@ const handleCountryChange = (country: string) => {
   const lat = userLocation?.latitude ?? 0;
   const lon = userLocation?.longitude ?? 0;
   fetchNearbyFarmers(lat, lon, searchType, next);
+};
+
+const applyLocationFilters = (state: string, district: string, talukId: string) => {
+  setSelectedState(state);
+  setSelectedDistrict(district);
+  setSelectedTaluk(talukId);
+  sessionStorage.removeItem(SCROLL_KEY);
+  sessionStorage.removeItem(VISIBLE_KEY);
+  sessionStorage.removeItem(TYPE_KEY);
+  if (!userLocation) return;
+  const params = new URLSearchParams({ latitude: String(userLocation.latitude), longitude: String(userLocation.longitude), type: searchType });
+  if (searchQuery.trim()) params.set('search', searchQuery.trim());
+  if (matchProfile) params.set('matchProfile', 'true');
+  if (user?.id) params.set('currentUserId', user.id);
+  if (filters.country && filters.country !== 'All countries') params.set('country', filters.country);
+  if (filters.enableDistance) params.set('distance', String(filters.distance));
+  if (filters.minRating) params.set('minRating', String(filters.minRating));
+  if (filters.crops.length) params.set('crops', filters.crops.join(','));
+  if (filters.equipment.length) params.set('equipment', filters.equipment.join(','));
+  if (filters.grades.length) params.set('grades', filters.grades.join(','));
+  if (filters.certTypes.length) params.set('certTypes', filters.certTypes.join(','));
+  if (filters.yieldDateFrom) params.set('yieldDateFrom', filters.yieldDateFrom);
+  if (filters.yieldDateTo) params.set('yieldDateTo', filters.yieldDateTo);
+  if (searchType === 'supplier') params.set('supplierType', supplierType);
+  if (searchType === 'wastage' || (searchType === 'buyers' && filters.wasteOnly)) params.set('wasteOnly', 'true');
+  if (state) params.set('state', state);
+  if (district) params.set('district', district);
+  if (talukId) params.set('talukId', talukId);
+  setLoadingFarmers(true);
+  fetch(getApiUrl(`/api/nearby-farmers?${params.toString()}`), user?.id ? { headers: { 'x-user-id': user.id } } : undefined)
+    .then(async response => {
+      if (!response.ok) throw new Error('Could not load nearby results');
+      const data = await response.json();
+      setFarmers(Array.isArray(data) ? data : data.farmers || []);
+    })
+    .catch(() => setFarmers([]))
+    .finally(() => setLoadingFarmers(false));
+};
+
+const updateNearbyFilters = (next: typeof filters) => {
+  setFilters(next);
+  filtersRef.current = next;
+  sessionStorage.removeItem(SCROLL_KEY);
+  sessionStorage.removeItem(VISIBLE_KEY);
+  sessionStorage.removeItem(TYPE_KEY);
+  fetchNearbyFarmers(userLocation?.latitude ?? 0, userLocation?.longitude ?? 0, searchType, next);
 };
 
   const trackNearbyCall = (farmer: any) => {
@@ -812,10 +875,10 @@ onClick={() => {
         </header>
 
         {searchType === 'fpo' ? <><RegisteredFpos/><FarmerFpo mode="directory"/></> : <>
-        {/* Filter modal */}
+        {/* Additional filters */}
         {showFilter && (
-          <div className="app-dialog-overlay fixed inset-0 bg-black/50 z-50 flex items-center justify-center" onClick={() => setShowFilter(false)}>
-            <div className="w-full mx-4 bg-white rounded-2xl p-6 max-w-sm shadow-2xl max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={() => setShowFilter(false)}>
+            <div className="max-h-[80vh] w-full overflow-y-auto rounded-t-3xl border border-gray-200 bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
               <div className="flex justify-between items-center mb-6 sticky top-0 bg-white pb-4">
                 <h2 className="text-xl font-bold text-gray-900">Filters</h2>
                 <button onClick={() => setShowFilter(false)} className="text-gray-500 hover:text-gray-900">
@@ -1100,8 +1163,8 @@ onClick={() => {
         )}
 
         {/* Results header */}
-        <section className="px-6 mb-4 relative z-10 flex items-center justify-end overflow-x-auto hide-scrollbar">
-          <div className="ml-auto flex max-w-full flex-nowrap items-center justify-end gap-1.5 rounded-2xl border border-white/80 bg-white/85 p-1.5 shadow-soft backdrop-blur">
+        <section className="px-6 mb-4 relative z-10 flex items-center justify-start overflow-x-auto hide-scrollbar">
+          <div className="flex max-w-full flex-nowrap items-center justify-start gap-1.5 rounded-2xl border border-white/80 bg-white/85 p-1.5 shadow-soft backdrop-blur">
             <button
               className="flex h-10 flex-shrink-0 items-center gap-2 rounded-xl border border-transparent px-3.5 text-sm font-bold text-gray-900 transition hover:border-gray-100 hover:bg-gray-50 active:scale-[0.98]"
               onClick={() => setShowSortMenu(true)}
@@ -1112,35 +1175,25 @@ onClick={() => {
               <span className="whitespace-nowrap">{sortBy === 'nearby' ? 'Nearby' : 'Most Active'}</span>
               <i className="ph-bold ph-caret-down text-xs text-gray-400"></i>
             </button>
-            <button
-              className="relative flex h-10 flex-shrink-0 items-center gap-2 rounded-xl border border-transparent px-3.5 text-sm font-bold text-brand-700 transition hover:border-brand-100 hover:bg-brand-50 active:scale-[0.98]"
-              onClick={() => setShowFilter(true)}
-            >
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-100 text-brand-700">
-                <i className="ph-bold ph-sliders-horizontal text-base"></i>
-              </span>
-              <span>Filter</span>
-              {(filters.crops.length > 0 || filters.equipment.length > 0 || filters.grades.length > 0 || filters.certTypes.length > 0) && (
-                <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-brand-700"></span>
-              )}
-            </button>
-            <label className="sr-only" htmlFor="nearby-country">Country</label>
-            <div className="relative h-10 w-[142px] flex-shrink-0 sm:w-[168px]">
-              <i className="ph-bold ph-globe-hemisphere-east pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-gray-400"></i>
-              <select
-                id="nearby-country"
-                value={filters.country}
-                onChange={e => handleCountryChange(e.target.value)}
-                className="h-10 w-full appearance-none rounded-xl border border-gray-100 bg-white pl-9 pr-8 text-sm font-bold text-gray-900 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
-              >
-                {COUNTRY_OPTIONS.map(country => (
-                  <option key={country} value={country}>{country}</option>
-                ))}
-              </select>
-              <i className="ph-bold ph-caret-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
-            </div>
           </div>
         </section>
+
+        {searchType !== 'fpo' && <section aria-label="Location filters" className="relative z-10 mb-4 overflow-x-auto hide-scrollbar px-6">
+          <div className="flex w-max min-w-full flex-nowrap items-stretch gap-2 py-1">
+            <label className="w-44 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm">Country<select aria-label="Filter by country" value={filters.country} onChange={event => handleCountryChange(event.target.value)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800">{COUNTRY_OPTIONS.map(country => <option key={country}>{country}</option>)}</select></label>
+            <label className="w-44 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm">State<select aria-label="Filter by state" value={selectedState} onChange={event => applyLocationFilters(event.target.value, '', '')} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All states</option>{Array.from(new Set(locations.map(item => item.state))).sort().map(state => <option key={state}>{state}</option>)}</select></label>
+            <label className="w-44 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm">District<select aria-label="Filter by district" disabled={!selectedState} value={selectedDistrict} onChange={event => applyLocationFilters(selectedState, event.target.value, '')} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All districts</option>{Array.from(new Set(locations.filter(item => item.state === selectedState).map(item => item.district))).sort().map(district => <option key={district}>{district}</option>)}</select></label>
+            <label className="w-48 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm">Mandal / Taluk<select aria-label="Filter by mandal or taluk" disabled={!selectedDistrict} value={selectedTaluk} onChange={event => applyLocationFilters(selectedState, selectedDistrict, event.target.value)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All mandals / taluks</option>{taluks.map(taluk => <option key={taluk.id} value={taluk.id}>{taluk.name}</option>)}</select></label>
+            <div className="w-52 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="flex items-center gap-2 text-xs font-bold text-gray-700"><input type="checkbox" checked={filters.enableDistance} onChange={event => updateNearbyFilters({ ...filters, enableDistance: event.target.checked })} className="accent-brand-700"/>Distance limit</label><label className="mt-3 block text-xs font-semibold text-gray-600">{filters.distance} km<input aria-label="Maximum distance in kilometres" type="range" min="5" max="100" value={filters.distance} onChange={event => updateNearbyFilters({ ...filters, distance: Number(event.target.value), enableDistance: true })} className="mt-2 w-full accent-brand-700" disabled={!filters.enableDistance}/></label></div>
+            <div className="w-52 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Minimum rating · {filters.minRating.toFixed(1)} stars<input aria-label="Minimum rating" type="range" min="0" max="5" step="0.5" value={filters.minRating} onChange={event => updateNearbyFilters({ ...filters, minRating: Number(event.target.value) })} className="mt-3 w-full accent-brand-700"/></label></div>
+            <div className="w-60 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><p className="text-xs font-bold text-gray-700">{searchType === 'farmers' ? 'Harvest' : 'Purchase'} date</p><input aria-label="Date from" type="date" min={today} value={filters.yieldDateFrom} onChange={event => updateNearbyFilters({ ...filters, yieldDateFrom: event.target.value })} className="mt-2 w-full rounded-lg border border-gray-200 px-2 py-2 text-xs"/><input aria-label="Date to" type="date" min={filters.yieldDateFrom || today} value={filters.yieldDateTo} onChange={event => updateNearbyFilters({ ...filters, yieldDateTo: event.target.value })} className="mt-2 w-full rounded-lg border border-gray-200 px-2 py-2 text-xs"/></div>
+            {searchType === 'buyers' && <label className="flex w-52 shrink-0 items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm"><input type="checkbox" checked={filters.wasteOnly} onChange={event => updateNearbyFilters({ ...filters, wasteOnly: event.target.checked })} className="accent-orange-600"/>Crop waste buyers only</label>}
+            <div className="w-64 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><p className="mb-2 text-xs font-bold text-gray-700">Crops</p><div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">{cropPickerOptions.map(crop => <button key={crop} type="button" onClick={() => toggleCropFilter(crop, true)} className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold ${filters.crops.includes(crop) ? 'bg-brand-700 text-white' : 'bg-gray-100 text-gray-700'}`}>{crop}</button>)}</div></div>
+            {['farmers', 'buyers'].includes(searchType) && <div className="w-60 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><p className="mb-2 text-xs font-bold text-gray-700">Crop grade</p><div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">{GRADE_OPTIONS.map(grade => <button key={grade} type="button" onClick={() => toggleGradeFilter(grade, true)} className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold ${filters.grades.includes(grade) ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{grade}</button>)}</div></div>}
+            {['farmers', 'buyers'].includes(searchType) && <div className="w-72 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><p className="mb-2 text-xs font-bold text-gray-700">Certification</p><div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">{CERTIFICATION_TYPES.map(cert => <button key={cert.value} type="button" onClick={() => toggleCertFilter(cert.value, true)} className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold ${filters.certTypes.includes(cert.value) ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{cert.label}</button>)}</div></div>}
+            <div className="w-64 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><p className="mb-2 text-xs font-bold text-gray-700">Equipment</p><div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">{EQUIPMENT_OPTIONS.map(equipment => <button key={equipment} type="button" onClick={() => toggleEquipmentFilter(equipment, true)} className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold ${filters.equipment.includes(equipment) ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{equipment}</button>)}</div></div>
+          </div>
+        </section>}
 
         {/* Results list */}
         <section className="px-6 relative z-10 flex flex-col gap-5">

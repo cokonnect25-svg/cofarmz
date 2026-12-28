@@ -16,6 +16,9 @@ export async function GET(request: NextRequest) {
     const supplierType = supplierTypeParam === "commodities" || supplierTypeParam === "equipment" ? supplierTypeParam : null;
     const showWasteBuyers = searchParams.get("wasteOnly") === "true";
     const countryFilter = searchParams.get("country") || null;
+    const stateFilter = searchParams.get("state") || null;
+    const districtFilter = searchParams.get("district") || null;
+    const talukFilter = searchParams.get("talukId") || null;
     const currentUserId  = searchParams.get("currentUserId") || request.headers.get("x-user-id");
 
     let crops     = (searchParams.get("crops")    ?.split(",").filter(Boolean) ?? []).map(c => c.trim().toLowerCase());
@@ -59,6 +62,8 @@ const targetRole =
         u.id, u.name, u.email,
         u.image AS image,
         u.latitude, u.longitude,
+        u.district_id, u.taluk_id,
+        d.state AS state, d.district AS district, t.name AS taluk,
         COALESCE(u.location, '')  AS location,
         COALESCE(u.phone,    '')  AS phone,
         COALESCE(u.calling_enabled, true) AS calling_enabled,
@@ -66,6 +71,8 @@ const targetRole =
         COALESCE(u.supplier_types, ARRAY[]::text[]) AS supplier_types,
         COUNT(DISTINCT m.id)      AS equipment_count
       FROM "user" u
+      LEFT JOIN fpo_districts d ON d.id = u.district_id
+      LEFT JOIN fpo_taluks t ON t.id = u.taluk_id
       LEFT JOIN machinery m ON u.id = m.owner_id
       WHERE (
         u.role = ${targetRole}
@@ -83,7 +90,7 @@ const targetRole =
       ` : sql``}
       ${currentUserId ? sql`AND u.id != ${currentUserId}` : sql``}
       GROUP BY u.id, u.name, u.email, u.image,
-               u.latitude, u.longitude, u.location, u.phone, u.calling_enabled, u.role, u.supplier_types
+               u.latitude, u.longitude, u.location, u.district_id, u.taluk_id, d.state, d.district, t.name, u.phone, u.calling_enabled, u.role, u.supplier_types
     `;
 
     // ── Haversine ───────────────────────────────────────────────────────────
@@ -141,11 +148,17 @@ const targetRole =
         ? usersWithDist.filter((u: any) => u.inferred_country === countryFilter)
         : usersWithDist;
 
+    const afterLocation = afterCountry.filter((u: any) =>
+      (!stateFilter || String(u.state || '').toLowerCase() === stateFilter.toLowerCase())
+      && (!districtFilter || String(u.district || '').toLowerCase() === districtFilter.toLowerCase())
+      && (!talukFilter || String(u.taluk_id || '') === talukFilter)
+    );
+
     // distance hard-filter (only when enabled AND user has location)
     const afterDistance =
       distanceLimit !== null
-        ? afterCountry.filter((u: any) => u.distance != null && u.distance <= distanceLimit)
-        : afterCountry;
+        ? afterLocation.filter((u: any) => u.distance != null && u.distance <= distanceLimit)
+        : afterLocation;
 
     // ── crop / grade / cert / date matching ─────────────────────────────────
     // FIX 1: never use sql.join inside ARRAY[] — use a plain JS subquery per value
