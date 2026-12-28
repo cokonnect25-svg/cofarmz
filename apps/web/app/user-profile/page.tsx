@@ -2351,7 +2351,7 @@ const fetchFollowersCounts = async () => {
 
       {uploadError && <div className="fixed bottom-4 left-4 right-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg">{uploadError}</div>}
 
-      {/* Reel Viewer */}
+      {/* Tale viewer */}
       {selectedReel && (
         <div className="app-dialog-overlay fixed inset-0 bg-black z-[10020] flex items-center justify-center">
           <button onClick={() => setSelectedReel(null)} className="absolute top-4 right-4 z-10 p-2 bg-white/10 hover:bg-white/20 rounded-full transition"><X className="w-6 h-6 text-white" /></button>
@@ -2366,7 +2366,7 @@ const fetchFollowersCounts = async () => {
               <div className="flex w-14 flex-col items-center gap-1"><i className="ph-bold ph-eye text-2xl drop-shadow-lg"></i><span className="max-w-full text-center text-xs font-bold drop-shadow">{selectedReel.views || 0}</span></div>
               <div className="flex w-14 flex-col items-center gap-1"><Heart className="w-7 h-7 drop-shadow-lg" fill="currentColor" stroke="currentColor" strokeWidth={1.5} /><span className="max-w-full text-center text-xs font-bold drop-shadow">{selectedReel.likes || 0}</span></div>
               <div className="flex w-14 flex-col items-center gap-1"><MessageCircle className="w-7 h-7 drop-shadow-lg" strokeWidth={1.5} /><span className="max-w-full text-center text-xs font-bold drop-shadow">{selectedReel.comments || 0}</span></div>
-              <button onClick={() => { if (navigator.share) navigator.share({ title: 'Check out this reel', text: selectedReel.caption, url: buildOpenUrl('/reels', { reelId: selectedReel.id }) }); }} className="flex w-14 flex-col items-center gap-1 hover:scale-110 active:scale-95 transition-transform"><Send className="w-7 h-7 drop-shadow-lg" strokeWidth={1.5} /><span className="max-w-full text-center text-xs font-bold drop-shadow">Share</span></button>
+              <button onClick={() => { if (navigator.share) navigator.share({ title: 'Check out this tale', text: selectedReel.caption, url: buildOpenUrl('/reels', { reelId: selectedReel.id }) }); }} className="flex w-14 flex-col items-center gap-1 hover:scale-110 active:scale-95 transition-transform"><Send className="w-7 h-7 drop-shadow-lg" strokeWidth={1.5} /><span className="max-w-full text-center text-xs font-bold drop-shadow">Share</span></button>
             </div>
             <button onClick={() => setIsMuted(!isMuted)} className="absolute bottom-24 left-4 p-3 bg-white/10 hover:bg-white/20 rounded-full transition"><i className={`ph-bold ${isMuted ? 'ph-speaker-simple-slash' : 'ph-speaker-simple-high'} text-white text-xl`}></i></button>
             <button onClick={() => handleDeleteReel(selectedReel.id)} disabled={deletingReelId === selectedReel.id} className="absolute bottom-24 left-20 p-3 bg-red-600/80 hover:bg-red-600 rounded-full transition disabled:opacity-50">

@@ -79,7 +79,7 @@ export default function OfflineScreen({ onRetry }: { onRetry: () => void }) {
           {[
             'Rent or lend equipment nearby',
             'Buy & sell crops directly with buyers',
-            'Post your farm tales as reels',
+            'Post your farm tales as short videos',
             'Find farmers & buyers around you',
           ].map((item) => (
             <div key={item} className="flex items-center gap-2.5">

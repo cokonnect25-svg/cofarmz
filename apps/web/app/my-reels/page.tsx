@@ -269,14 +269,14 @@ const { user, loading: authLoading } = useAuth();
         const newReel = await res.json();
         setReels([newReel, ...reels]);
         resetForm();
-        alert('Reel uploaded successfully!');
+          alert('Tale uploaded successfully!');
       } else {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error || `Failed to create reel (${res.status})`);
+        throw new Error(errorData.error || `Failed to create tale (${res.status})`);
       }
     } catch (error) {
       console.error('Error uploading reel:', error);
-      alert(error instanceof Error ? error.message : 'Failed to upload reel. Please try again.');
+      alert(error instanceof Error ? error.message : 'Failed to upload tale. Please try again.');
     } finally {
       setUploading(false);
     }
@@ -284,7 +284,7 @@ const { user, loading: authLoading } = useAuth();
 
   const handleDeleteReel = async (reelId: string) => {
     if (!user?.id) return;
-    if (!confirm('Are you sure you want to delete this reel?')) return;
+    if (!confirm('Are you sure you want to delete this tale?')) return;
 
     setDeletingReelId(reelId);
     try {
@@ -295,13 +295,13 @@ const { user, loading: authLoading } = useAuth();
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error || `Failed to delete reel (${res.status})`);
+        throw new Error(errorData.error || `Failed to delete tale (${res.status})`);
       }
 
       setReels((prev) => prev.filter((reel) => reel.id !== reelId));
     } catch (error) {
       console.error('Error deleting reel:', error);
-      alert(error instanceof Error ? error.message : 'Failed to delete reel');
+      alert(error instanceof Error ? error.message : 'Failed to delete tale');
     } finally {
       setDeletingReelId(null);
     }
@@ -339,7 +339,7 @@ if (!user) {
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <h1 className="text-lg font-black text-gray-900 tracking-tight">Create Reel</h1>
+            <h1 className="text-lg font-black text-gray-900 tracking-tight">Create Tale</h1>
           </div>
           <div className="w-10"></div>
         </div>
@@ -360,7 +360,7 @@ if (!user) {
                 <Video className="w-7 h-7" />
               </div>
               <div className="text-left">
-                <p className="font-black text-gray-900 text-lg leading-none mb-1.5">Record Reel</p>
+                <p className="font-black text-gray-900 text-lg leading-none mb-1.5">Record Tale</p>
                 <p className="text-sm text-gray-400 font-medium">Capture a new moment</p>
               </div>
               <div className="ml-auto w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center group-hover:bg-emerald-50 transition-colors">
@@ -468,7 +468,7 @@ if (!user) {
                 <i className="ph-fill ph-lightbulb text-emerald-600 text-xl"></i>
               </div>
               <p className="text-emerald-800 text-[13px] font-bold leading-relaxed">
-                Add emojis and clear descriptions to get 2x more interaction on your reels!
+                Add emojis and clear descriptions to get 2x more interaction on your tales!
               </p>
             </div>
           </div>
@@ -477,7 +477,7 @@ if (!user) {
     );
   }
 
-  // Step 3: Main Reels List
+  // Step 3: My Tales list
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[100dvh]">
@@ -525,14 +525,14 @@ if (!user) {
             Ready to show off your work?
           </h2>
           <p className="text-gray-500 text-center text-sm leading-relaxed mb-10 max-w-[280px]">
-            Share your farming journey, tips, or daily life with the community through short reels.
+            Share your farming journey, tips, or daily life with the community through short tales.
           </p>
           <button
             onClick={() => setStep('upload')}
             className="w-full max-w-[240px] px-8 py-4 bg-emerald-600 text-white rounded-2xl font-black text-sm shadow-xl shadow-emerald-500/30 hover:bg-emerald-700 transition active:scale-95 flex items-center justify-center gap-3"
           >
             <Video className="w-5 h-5" />
-            Create Your First Reel
+            Create Your First Tale
           </button>
         </div>
       ) : (
@@ -583,11 +583,13 @@ if (!user) {
               </div>
 
               {/* Delete Button */}
-              <div className="absolute top-3 right-3 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-[-10px] group-hover:translate-y-0">
+              <div className="absolute top-3 right-3 flex flex-col gap-2 opacity-100 transition-all duration-300 sm:translate-y-[-10px] sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
                 <button 
                   onClick={(e) => { e.stopPropagation(); handleDeleteReel(reel.id); }}
                   disabled={deletingReelId === reel.id}
                   className="w-10 h-10 bg-red-500 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-red-600 active:scale-95 border border-red-400 disabled:opacity-60"
+                  aria-label={`Delete ${reel.caption || 'tale'}`}
+                  title="Delete tale"
                 >
                   {deletingReelId === reel.id ? (
                     <div className="w-5 h-5 rounded-full border-2 border-white border-t-transparent animate-spin" />

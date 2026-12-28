@@ -343,15 +343,15 @@ export async function GET(request: Request) {
     const notifications: any[] = [];
 
     const socialLabels: Record<string, string> = {
-      reel_like: "liked your reel",
-      reel_comment: "commented on your reel",
+      reel_like: "liked your tale",
+      reel_comment: "commented on your tale",
       reel_reply: "replied to your comment",
-      reel_mention: "mentioned you in a reel comment",
+      reel_mention: "mentioned you in a tale comment",
       post_like: "liked your post",
       post_comment: "commented on your post",
       post_reply: "replied to your comment",
       post_mention: "mentioned you in a post comment",
-      reel_comment_like: "liked your reel comment",
+      reel_comment_like: "liked your tale comment",
       post_comment_like: "liked your post comment",
     };
     overdueYield.forEach((crop:any)=>notifications.push({
@@ -532,12 +532,12 @@ export async function GET(request: Request) {
       notifications.push({
         id: `followed-reel-${reel.id}`,
         type: "followed_reel",
-        title: `New reel from ${reel.creator_name}`,
+        title: `New tale from ${reel.creator_name}`,
         body: reel.caption
           ? reel.caption.length > 60
             ? reel.caption.substring(0, 60) + "..."
             : reel.caption
-          : "Check out the latest reel",
+          : "Check out the latest tale",
         image: reel.thumbnail_url ?? reel.creator_image,
         time: reel.created_at,
         link: `/reels?reelId=${reel.id}&userId=${reel.creator_id}`,

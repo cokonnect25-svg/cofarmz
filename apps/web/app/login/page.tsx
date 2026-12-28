@@ -217,7 +217,7 @@ const handleGoogleSignIn = async () => {
               { icon: '🌾', text: 'Connect with nearby farmers & buyers worldwide' },
               { icon: '💰', text: 'Trade crops directly at fair prices' },
               { icon: '🚜', text: 'Rent equipment from nearby farmers & earn' },
-              { icon: '🎬', text: 'Share farming knowledge through reels' },
+              { icon: '🎬', text: 'Share farming knowledge through tales' },
             ].map((item) => (
               <div key={item.text} className="flex items-center gap-4">
                 <span className="w-10 h-10 rounded-2xl bg-white/15 border border-white/10 flex items-center justify-center text-xl flex-shrink-0 shadow-sm">{item.icon}</span>

@@ -37,6 +37,14 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
   const [cropsLoading, setCropsLoading] = useState(false);
   const [cropsError, setCropsError] = useState('');
   const [deletingCropId, setDeletingCropId] = useState<number | null>(null);
+  const [addingCrop, setAddingCrop] = useState(false);
+  const [newCropName, setNewCropName] = useState('');
+  const [newCropComment, setNewCropComment] = useState('');
+  const [newCropDate, setNewCropDate] = useState('');
+  const [newCropQuantity, setNewCropQuantity] = useState('');
+  const [newCropUnit, setNewCropUnit] = useState('kg');
+  const [newCropWaste, setNewCropWaste] = useState(false);
+  const [savingCrop, setSavingCrop] = useState(false);
   const { signOut, user } = useAuth();
   const router = useRouter();
 
@@ -48,6 +56,7 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
 
   async function openMyCrops() {
     closeDrawer();
+    setAddingCrop(false);
     cropsDialog.current?.showModal();
     if (!user?.id) return;
     setCropsLoading(true);
@@ -61,6 +70,51 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
       setCropsError(error instanceof Error ? error.message : 'Could not load crops');
     } finally {
       setCropsLoading(false);
+    }
+  }
+
+  function openAddCrop() {
+    closeDrawer();
+    setCropsError('');
+    setAddingCrop(true);
+    cropsDialog.current?.showModal();
+  }
+
+  async function saveNewCrop(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user?.id || !newCropName.trim() || !newCropDate) return;
+    setSavingCrop(true);
+    setCropsError('');
+    try {
+      const response = await fpoFetch('/api/farmer-crops', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: user.id,
+          crop_name: newCropName.trim(),
+          comment: newCropComment,
+          expertise_level: 'Beginner',
+          expected_yield_date: newCropDate,
+          expected_yield_quantity: newCropQuantity ? Number(newCropQuantity) : null,
+          expected_yield_quantity_uom: newCropUnit,
+          crop_type: 'grow',
+          is_crop_waste: isBuyer && newCropWaste,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || data.error) throw new Error(data.error || 'Could not add crop');
+      setMyCrops(current => [data, ...current]);
+      setNewCropName('');
+      setNewCropComment('');
+      setNewCropDate('');
+      setNewCropQuantity('');
+      setNewCropUnit('kg');
+      setNewCropWaste(false);
+      setAddingCrop(false);
+    } catch (error) {
+      setCropsError(error instanceof Error ? error.message : 'Could not add crop');
+    } finally {
+      setSavingCrop(false);
     }
   }
 
@@ -182,7 +236,12 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
                     <li key={href}>
                       <Link
                         href={href}
-                        onClick={closeDrawer}
+                        onClick={event => {
+                          if (label === 'Add Crop') {
+                            event.preventDefault();
+                            openAddCrop();
+                          } else closeDrawer();
+                        }}
                         className="flex items-center gap-3 rounded-xl px-2.5 py-2.5 hover:bg-green-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700"
                       >
                         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-green-100 text-green-800">
@@ -227,7 +286,7 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
                     <Tractor size={19} aria-hidden="true" />
                     My Equipment
                   </Link>
-                  <Link href="/reels" onClick={closeDrawer} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                  <Link href="/my-reels" onClick={closeDrawer} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-gray-700 hover:bg-green-50 hover:text-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
                     <BookOpen size={19} aria-hidden="true" />
                     My Tales
                   </Link>
@@ -270,11 +329,20 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
         className="fixed inset-0 m-auto max-h-[85dvh] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl bg-white p-0 text-gray-900 shadow-2xl backdrop:bg-gray-950/50"
       >
         <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-green-100 bg-white px-5 py-4">
+          {addingCrop && <button type="button" aria-label="Back to my crops" onClick={() => setAddingCrop(false)} className="grid size-10 shrink-0 place-items-center rounded-xl text-gray-600 hover:bg-gray-100"><ChevronRight size={19} className="rotate-180" /></button>}
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-green-100 text-green-800"><Wheat size={20} /></span>
-          <div className="min-w-0 flex-1"><h2 id="my-crops-dialog-title" className="font-black">{isBuyer ? 'My Commodities' : 'My Crops'}</h2><p className="text-xs text-gray-500">{myCrops.length} listed</p></div>
+          <div className="min-w-0 flex-1"><h2 id="my-crops-dialog-title" className="font-black">{addingCrop ? 'Add Crop' : isBuyer ? 'My Commodities' : 'My Crops'}</h2><p className="text-xs text-gray-500">{addingCrop ? 'Add details to your profile' : `${myCrops.length} listed`}</p></div>
           <button type="button" aria-label="Close crops" onClick={() => cropsDialog.current?.close()} className="grid size-10 place-items-center rounded-xl text-gray-500 hover:bg-gray-100"><X size={20} /></button>
         </div>
-        <div className="space-y-3 p-4">
+        {addingCrop ? <form onSubmit={event => void saveNewCrop(event)} className="space-y-4 p-4">
+          {cropsError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{cropsError}</p>}
+          <label className="block text-sm font-semibold text-gray-800">Crop name *<input required maxLength={100} value={newCropName} onChange={event => setNewCropName(event.target.value)} placeholder="e.g. Wheat, Rice" className="mt-1.5 block w-full rounded-xl border border-gray-200 p-3 font-normal" /></label>
+          <label className="block text-sm font-semibold text-gray-800">{isBuyer ? 'Want to buy by' : 'Expected yield date'} *<input required type="date" min={new Date().toISOString().slice(0, 10)} value={newCropDate} onChange={event => setNewCropDate(event.target.value)} className="mt-1.5 block w-full rounded-xl border border-gray-200 p-3 font-normal" /></label>
+          <div className="flex gap-3"><label className="min-w-0 flex-1 text-sm font-semibold text-gray-800">{isBuyer ? 'Quantity needed' : 'Expected quantity'}<input type="number" min="0.1" step="any" value={newCropQuantity} onChange={event => setNewCropQuantity(event.target.value)} className="mt-1.5 block w-full rounded-xl border border-gray-200 p-3 font-normal" /></label><label className="w-28 text-sm font-semibold text-gray-800">Unit<select value={newCropUnit} onChange={event => setNewCropUnit(event.target.value)} className="mt-1.5 block w-full rounded-xl border border-gray-200 bg-white p-3 font-normal"><option value="kg">kg</option><option value="tons">tons</option><option value="quintals">quintals</option><option value="bags">bags</option></select></label></div>
+          <label className="block text-sm font-semibold text-gray-800">Comment (optional)<textarea maxLength={2000} rows={3} value={newCropComment} onChange={event => setNewCropComment(event.target.value)} className="mt-1.5 block w-full rounded-xl border border-gray-200 p-3 font-normal" /></label>
+          {isBuyer && <label className="flex items-center gap-2 rounded-xl bg-orange-50 p-3 text-sm font-semibold text-gray-800"><input type="checkbox" checked={newCropWaste} onChange={event => setNewCropWaste(event.target.checked)} className="accent-orange-600" />This is agricultural waste</label>}
+          <button type="submit" disabled={savingCrop} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-4 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-60">{savingCrop ? 'Adding…' : <><Plus size={18} />Add Crop</>}</button>
+        </form> : <div className="space-y-3 p-4">
           {cropsError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{cropsError}</p>}
           {cropsLoading ? <p className="py-8 text-center text-sm text-gray-500">Loading crops…</p> : myCrops.length ? myCrops.map(crop => (
             <article key={crop.id} className="flex items-center gap-3 rounded-2xl border border-green-100 bg-green-50/40 p-3">
@@ -284,8 +352,8 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
               <button type="button" disabled={deletingCropId === crop.id} onClick={() => void deleteCrop(crop)} aria-label={`Delete ${crop.crop_name}`} className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-red-600 hover:bg-red-50 disabled:opacity-50">{deletingCropId === crop.id ? <span className="size-4 animate-spin rounded-full border-2 border-red-200 border-t-red-600" /> : <Trash2 size={16} />}</button>
             </article>
           )) : !cropsLoading && <div className="py-8 text-center"><Wheat className="mx-auto mb-2 text-green-300" size={30} /><p className="text-sm font-semibold text-gray-700">No crops added yet</p><p className="mt-1 text-xs text-gray-500">Add a crop to show it on your profile.</p></div>}
-          <Link href="/user-profile?addCrop=true" onClick={() => cropsDialog.current?.close()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-4 text-sm font-bold text-white hover:bg-green-800"><Plus size={18} />Add Crop</Link>
-        </div>
+          <button type="button" onClick={() => { setCropsError(''); setAddingCrop(true); }} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-4 text-sm font-bold text-white hover:bg-green-800"><Plus size={18} />Add Crop</button>
+        </div>}
       </dialog>
     </>
   );

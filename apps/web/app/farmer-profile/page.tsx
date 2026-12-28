@@ -973,7 +973,7 @@ if (Capacitor.isNativePlatform()) {
                             {displayReels.length > 0 && (
                               <span className="flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-600">
                                 <PlayCircle className="w-2.5 h-2.5" />
-                                {displayReels.length} reel{displayReels.length !== 1 ? 's' : ''}
+                                    {displayReels.length} tale{displayReels.length !== 1 ? 's' : ''}
                               </span>
                             )}
                           </div>

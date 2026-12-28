@@ -682,10 +682,10 @@ function ReelsContent() {
     e.stopPropagation();
 
     const shareUrl = buildOpenUrl("/reels", { reelId: reel.id });
-    const title = reel.name ? `${reel.name} on CoFarmz` : "CoFarmz Reel";
+    const title = reel.name ? `${reel.name} on CoFarmz` : "CoFarmz Tale";
     const text =
       reel.caption ||
-      "Check out this reel on CoFarmz! Tap the link to open CoFarmz app or install it.";
+      "Check out this tale on CoFarmz! Tap the link to open CoFarmz app or install it.";
 
     if (Capacitor.isNativePlatform()) {
       try {
@@ -777,14 +777,14 @@ function ReelsContent() {
         <h1 className="text-lg font-bold text-white">Farm Tales</h1>
       </div>
 
-      {/* Reels Container */}
+      {/* Tales feed */}
       {reels.length === 0 ? (
         <div className="flex-1 flex items-center justify-center flex-col gap-4">
           <p className="text-gray-400 text-center text-lg font-semibold">
-            No reels yet
+            No tales yet
           </p>
           <p className="text-gray-500 text-center text-sm px-6">
-            Follow farmers to see their reels or check back later
+            Follow farmers to see their tales or check back later
           </p>
         </div>
       ) : (

@@ -256,7 +256,7 @@ const PAGE_LABELS: Record<string, string> = {
   "/top-picks": "Top Picks",
   "/messages": "Messages",
   "/notifications": "Notifications",
-  "/reels": "Reels",
+  "/reels": "Tales",
   "/login": "Login",
   "/signup": "Signup",
 };

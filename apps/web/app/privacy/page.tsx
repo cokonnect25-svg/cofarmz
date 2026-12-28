@@ -5,8 +5,8 @@ export default function PrivacyPage() {
       body: "We collect information you provide when you create or update your CoFarmz account, including your name, email address, mobile number, profile photo, role, location, gender, age, supplier type, crops, equipment listings, certifications, booking details, and other profile information you choose to add."
     },
     {
-      title: "2. Content, Reels, Photos, and Activity",
-      body: "We collect and process content you create, upload, or interact with on CoFarmz, including reels, photos, videos, captions, comments, likes, crop details, equipment details, reviews, favorites, searches, page views, contact actions, and other activity on the platform. Content you publish may be visible to other users based on the feature and your privacy settings."
+      title: "2. Content, Tales, Photos, and Activity",
+      body: "We collect and process content you create, upload, or interact with on CoFarmz, including Tales (short videos), photos, captions, comments, likes, crop details, equipment details, reviews, favorites, searches, page views, contact actions, and other activity on the platform. Content you publish may be visible to other users based on the feature and your privacy settings."
     },
     {
       title: "3. Messages, Calls, Followers, and Notifications",
@@ -22,11 +22,11 @@ export default function PrivacyPage() {
     },
     {
       title: "6. How We Use Information",
-      body: "We use information to provide, personalize, and improve CoFarmz; create and manage accounts; display profiles and listings; enable reels, comments, likes, messages, calls, follows, bookings, reviews, maps, and notifications; recommend relevant users, crops, equipment, and content; verify mobile numbers; detect fraud or misuse; debug issues; maintain safety; and comply with legal obligations."
+      body: "We use information to provide, personalize, and improve CoFarmz; create and manage accounts; display profiles and listings; enable Tales, comments, likes, messages, calls, follows, bookings, reviews, maps, and notifications; recommend relevant users, crops, equipment, and content; verify mobile numbers; detect fraud or misuse; debug issues; maintain safety; and comply with legal obligations."
     },
     {
       title: "7. Public and Shared Information",
-      body: "Your profile name, role, profile photo, location, crops, equipment, reels, captions, comments, likes, followers/following counts, reviews, and other public or feature-visible information may be seen by other users. Messages are visible to the sender and receiver. Booking details are shared between the renter and the equipment owner as needed to complete the booking."
+      body: "Your profile name, role, profile photo, location, crops, equipment, Tales, captions, comments, likes, followers/following counts, reviews, and other public or feature-visible information may be seen by other users. Messages are visible to the sender and receiver. Booking details are shared between the renter and the equipment owner as needed to complete the booking."
     },
     {
       title: "8. How We Share Information",
@@ -46,7 +46,7 @@ export default function PrivacyPage() {
     },
     {
       title: "12. Your Choices and Controls",
-      body: "You can access and update your profile, phone number, location, role, crop and equipment details, reels, calling preference, notification choices, followers, and other account information from the app. You can also control device permissions such as camera, media, notifications, and location through your device settings."
+      body: "You can access and update your profile, phone number, location, role, crop and equipment details, Tales, calling preference, notification choices, followers, and other account information from the app. You can also control device permissions such as camera, media, notifications, and location through your device settings."
     },
     {
       title: "13. Your Rights",
@@ -95,7 +95,7 @@ export default function PrivacyPage() {
             At <strong>CoFarmz</strong>, we value your privacy and are committed
             to protecting your personal information. This Privacy Policy explains
             what information we collect, how we use and share it, how CoFarmz
-            features such as reels, messages, followers, calls, bookings, maps,
+            features such as Tales, messages, followers, calls, bookings, maps,
             and notifications work with your data, and the choices you have when
             using our platform.
           </p>
