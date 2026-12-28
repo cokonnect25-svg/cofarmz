@@ -778,15 +778,15 @@ const fetchFollowersCounts = async () => {
     setLoadingReels(true);
     try {
       const response = await fetch(getApiUrl(`/api/reels?userId=${user.id}`));
-      if (!response.ok) throw new Error('Failed to fetch my reels');
+      if (!response.ok) throw new Error('Failed to fetch my Tales');
       const data = await response.json();
       setMyReels(Array.isArray(data) ? data : Array.isArray(data.data) ? data.data : []);
-    } catch (error) { console.error('Failed to fetch my reels:', error); setMyReels([]); }
+    } catch (error) { console.error('Failed to fetch my Tales:', error); setMyReels([]); }
     finally { setLoadingReels(false); }
   };
 
   const handleDeleteReel = async (reelId: string) => {
-    if (!confirm('Are you sure you want to delete this reel?')) return;
+    if (!confirm('Are you sure you want to delete this Tale?')) return;
     if (!user?.id) { alert('User not authenticated'); return; }
     setDeletingReelId(reelId);
     try {
@@ -794,12 +794,12 @@ const fetchFollowersCounts = async () => {
       if (response.ok) {
         setMyReels(myReels.filter(r => r.id !== reelId));
         setSelectedReel(null);
-        alert('Reel deleted successfully');
+        alert('Tale deleted successfully');
       } else {
         const errorData = await response.json();
-        alert(`Failed to delete reel: ${errorData.error || 'Unknown error'}`);
+        alert(`Failed to delete Tale: ${errorData.error || 'Unknown error'}`);
       }
-    } catch (error) { console.error('Error deleting reel:', error); alert('Error deleting reel'); }
+    } catch (error) { console.error('Error deleting Tale:', error); alert('Error deleting Tale'); }
     finally { setDeletingReelId(null); }
   };
 

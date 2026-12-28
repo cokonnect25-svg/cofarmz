@@ -15,7 +15,7 @@ type MyCrop = { id: number; crop_name: string; expected_yield_date?: string | nu
 
 const quickActions = [
   { href: '/posts', label: 'New Post', icon: 'ph-note-pencil', description: 'Share an update with CoFarmz' },
-  { href: '/my-reels?action=upload', label: 'Upload Reel', icon: 'ph-video-camera', description: 'Share a farming video' },
+  { href: '/my-reels?action=upload', label: 'Upload Tale', icon: 'ph-video-camera', description: 'Share a farming video' },
   { href: '/rent-machinery', label: 'Add Equipment', icon: 'ph-tractor', description: 'List your machinery for rent' },
   { href: '/user-profile?addCrop=true', label: 'Add Crop', icon: 'ph-plant', description: 'Add your crop details' },
 ];
