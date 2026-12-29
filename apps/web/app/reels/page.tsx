@@ -843,7 +843,7 @@ function ReelsContent() {
               {videoErrors.has(reel.id) ? (
                 <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-b from-gray-900 to-black">
                   <div className="w-20 h-20 rounded-full bg-white/10 flex items-center justify-center mb-4">
-                    <i className="ph ph-video-slash text-4xl text-white/50"></i>
+                    <i className="ph ph-video-camera-slash text-4xl text-white/50"></i>
                   </div>
                   <p className="text-white/60 text-sm font-medium">
                     Video unavailable

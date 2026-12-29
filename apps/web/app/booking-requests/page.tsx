@@ -341,7 +341,7 @@ export default function BookingRequestsPage() {
           <section className="px-6 mb-8 relative z-10">
             <div className="bg-white rounded-[24px] p-8 shadow-soft text-center">
               <div className="w-16 h-16 bg-brand-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                <i className="ph-bold ph-inbox text-3xl text-brand-600"></i>
+                <i className="ph-bold ph-tray text-3xl text-brand-600"></i>
               </div>
               <h2 className="text-lg font-bold text-gray-900 mb-1">No Booking Requests</h2>
               <p className="text-sm text-gray-500">When farmers request to rent your equipment, they'll appear here</p>

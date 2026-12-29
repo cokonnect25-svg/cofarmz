@@ -132,7 +132,7 @@ export default function ForgotPasswordPage() {
               }}
               className="w-full bg-brand-600 text-white py-4 rounded-2xl font-bold text-lg shadow-lg shadow-brand-600/30 hover:bg-brand-700 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
             >
-              <i className="ph-bold ph-arrow-counterclockwise text-lg"></i>
+              <i className="ph-bold ph-arrow-counter-clockwise text-lg"></i>
               Send Another Email
             </button>
           )}

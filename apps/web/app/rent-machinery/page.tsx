@@ -447,7 +447,7 @@ const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
               onClick={() => router.push('/user-profile')}
               className="w-full bg-gray-100 text-gray-800 rounded-[16px] py-4 font-bold text-base active:scale-[0.98] transition-transform flex items-center justify-center gap-2 hover:bg-gray-200"
             >
-              <i className="ph-bold ph-home text-lg"></i>
+              <i className="ph-bold ph-house text-lg"></i>
               Go Home
             </button>
           </div>

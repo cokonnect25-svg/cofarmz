@@ -91,14 +91,14 @@ const EQUIPMENT_OPTIONS = [
 const GRADE_OPTIONS = ['A+', 'A', 'B+', 'B', 'C', 'D', 'Organic', 'Premium', 'Ungraded'];
 
 const CERTIFICATION_TYPES = [
-  { value: 'organic',        label: 'Organic Certified',                   icon: 'ðŸŒ¿' },
-  { value: 'ipm',            label: 'IPM (Low Pesticide)',                  icon: 'ðŸ›¡ï¸' },
-  { value: 'gap',            label: 'Good Agricultural Practices (GAP)',    icon: 'âœ…' },
-  { value: 'natural',        label: 'Natural Farming',                      icon: 'ðŸƒ' },
-  { value: 'residue_free',   label: 'Residue-Free',                         icon: 'ðŸ§ª' },
-  { value: 'premium',        label: 'Premium Quality',                      icon: 'â­' },
-  { value: 'export_quality', label: 'Export Quality',                       icon: 'ðŸŒ' },
-  { value: 'other',          label: 'Other',                                icon: 'ðŸ“œ' },
+  { value: 'organic',        label: 'Organic Certified',                   icon: 'ph-leaf' },
+  { value: 'ipm',            label: 'IPM (Low Pesticide)',                  icon: 'ph-shield-check' },
+  { value: 'gap',            label: 'Good Agricultural Practices (GAP)',    icon: 'ph-check-circle' },
+  { value: 'natural',        label: 'Natural Farming',                      icon: 'ph-plant' },
+  { value: 'residue_free',   label: 'Residue-Free',                         icon: 'ph-flask' },
+  { value: 'premium',        label: 'Premium Quality',                      icon: 'ph-star' },
+  { value: 'export_quality', label: 'Export Quality',                       icon: 'ph-globe' },
+  { value: 'other',          label: 'Other',                                icon: 'ph-clipboard-text' },
 ];
 
 const COUNTRY_OPTIONS = [
@@ -809,11 +809,11 @@ const updateNearbyFilters = (next: typeof filters) => {
           {/* Tab toggle */}
 <div dir="rtl" className="flex gap-2 mb-4 overflow-x-auto hide-scrollbar pb-1 overscroll-x-contain">
   {([
-    { key: 'farmers',  label: 'Farmers',   emoji: 'ðŸŒ¾', active: 'bg-brand-700'  },
-    { key: 'buyers',   label: 'Buyers',    emoji: 'ðŸ›’', active: 'bg-brand-700'  },
-    { key: 'supplier', label: 'Suppliers', emoji: 'ðŸ­', active: 'bg-purple-600' },
-    { key: 'wastage',  label: 'Wastage Buyers',   emoji: 'â™»ï¸', active: 'bg-amber-600'  },
-    { key: 'fpo',      label: 'FPOs',      emoji: 'ðŸ¢', active: 'bg-teal-600'   },
+    { key: 'farmers', label: 'Farmers', icon: 'ph-plant', active: 'bg-brand-700' },
+    { key: 'buyers', label: 'Buyers', icon: 'ph-shopping-cart', active: 'bg-brand-700' },
+    { key: 'supplier', label: 'Suppliers', icon: 'ph-storefront', active: 'bg-purple-600' },
+    { key: 'wastage', label: 'Wastage Buyers', icon: 'ph-recycle', active: 'bg-amber-600' },
+    { key: 'fpo', label: 'FPOs', icon: 'ph-buildings', active: 'bg-teal-600' },
   ] as const).map(tab => (
     <button
       key={tab.key}
@@ -834,7 +834,7 @@ onClick={() => {
           : 'bg-white text-gray-600 border border-gray-200 hover:border-gray-300'
         }`}
     >
-      <span>{tab.emoji}</span>
+      <i aria-hidden="true" className={`ph-bold ${tab.icon}`}></i>
       {tab.label}
     </button>
   ))}
@@ -962,7 +962,7 @@ onClick={() => {
                   <label className="flex items-center gap-3 mb-4 cursor-pointer">
                     <input type="checkbox" checked={filters.wasteOnly} onChange={e => setFilters(p => ({ ...p, wasteOnly: e.target.checked }))} className="w-5 h-5 rounded accent-orange-600" />
                     <div>
-                      <span className="text-sm font-bold text-gray-900">ðŸŒ¾ Crop Waste Buyers Only</span>
+                      <span className="flex items-center gap-2 text-sm font-bold text-gray-900"><i className="ph-bold ph-recycle" aria-hidden="true"></i>Crop Waste Buyers Only</span>
                       <p className="text-xs text-gray-600 mt-0.5">Find buyers of agricultural waste, straw & husks</p>
                     </div>
                   </label>
@@ -1056,7 +1056,7 @@ onClick={() => {
                   <div className="flex flex-wrap gap-2">
                     {CERTIFICATION_TYPES.map(cert => (
                       <button key={cert.value} onClick={() => toggleCertFilter(cert.value)} className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-all ${filters.certTypes.includes(cert.value) ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
-                        <span>{cert.icon}</span>{cert.label}
+                        <i aria-hidden="true" className={`ph-bold ${cert.icon}`}></i>{cert.label}
                       </button>
                     ))}
                   </div>
@@ -1201,12 +1201,12 @@ onClick={() => {
             <label className="w-44 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm">District<select aria-label="Filter by district" disabled={!selectedState} value={selectedDistrict} onChange={event => applyLocationFilters(selectedState, event.target.value, '')} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All districts</option>{Array.from(new Set(locations.filter(item => item.state === selectedState).map(item => item.district))).sort().map(district => <option key={district}>{district}</option>)}</select></label>
             <label className="w-48 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm">Mandal / Taluk<select aria-label="Filter by mandal or taluk" disabled={!selectedDistrict} value={selectedTaluk} onChange={event => applyLocationFilters(selectedState, selectedDistrict, event.target.value)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All mandals / taluks</option>{taluks.map(taluk => <option key={taluk.id} value={taluk.id}>{taluk.name}</option>)}</select></label>
             <div className="w-52 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="flex items-center gap-2 text-xs font-bold text-gray-700"><input type="checkbox" checked={filters.enableDistance} onChange={event => updateNearbyFilters({ ...filters, enableDistance: event.target.checked })} className="accent-brand-700"/>Distance limit</label><label className="mt-3 block text-xs font-semibold text-gray-600">{filters.distance} km<input aria-label="Maximum distance in kilometres" type="range" min="5" max="100" value={filters.distance} onChange={event => updateNearbyFilters({ ...filters, distance: Number(event.target.value), enableDistance: true })} className="mt-2 w-full accent-brand-700" disabled={!filters.enableDistance}/></label></div>
-            <div className="w-52 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Minimum rating Â· {filters.minRating.toFixed(1)} stars<input aria-label="Minimum rating" type="range" min="0" max="5" step="0.5" value={filters.minRating} onChange={event => updateNearbyFilters({ ...filters, minRating: Number(event.target.value) })} className="mt-3 w-full accent-brand-700"/></label></div>
+            <div className="w-52 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Minimum rating · {filters.minRating.toFixed(1)} stars<input aria-label="Minimum rating" type="range" min="0" max="5" step="0.5" value={filters.minRating} onChange={event => updateNearbyFilters({ ...filters, minRating: Number(event.target.value) })} className="mt-3 w-full accent-brand-700"/></label></div>
             <div className="w-60 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><p className="text-xs font-bold text-gray-700">{searchType === 'farmers' ? 'Harvest' : 'Purchase'} date</p><input aria-label="Date from" type="date" min={today} value={filters.yieldDateFrom} onChange={event => updateNearbyFilters({ ...filters, yieldDateFrom: event.target.value })} className="mt-2 w-full rounded-lg border border-gray-200 px-2 py-2 text-xs"/><input aria-label="Date to" type="date" min={filters.yieldDateFrom || today} value={filters.yieldDateTo} onChange={event => updateNearbyFilters({ ...filters, yieldDateTo: event.target.value })} className="mt-2 w-full rounded-lg border border-gray-200 px-2 py-2 text-xs"/></div>
             {searchType === 'buyers' && <label className="flex w-52 shrink-0 items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm"><input type="checkbox" checked={filters.wasteOnly} onChange={event => updateNearbyFilters({ ...filters, wasteOnly: event.target.checked })} className="accent-orange-600"/>Crop waste buyers only</label>}
-            <div className="w-64 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Crops<select aria-label="Choose crops" value="" onChange={event => event.target.value && toggleCropFilter(event.target.value, true)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Choose a cropâ€¦</option>{cropPickerOptions.filter(crop => !filters.crops.includes(crop)).map(crop => <option key={crop} value={crop}>{crop}</option>)}</select></label><div className="mt-2 flex flex-wrap gap-1">{filters.crops.map(crop => <button key={crop} type="button" onClick={() => toggleCropFilter(crop, true)} className="rounded-lg bg-brand-700 px-2 py-1 text-[11px] font-semibold text-white">{crop} Ã—</button>)}</div></div>
-            {['farmers', 'buyers'].includes(searchType) && <div className="w-60 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Crop grade<select aria-label="Choose crop grades" value="" onChange={event => event.target.value && toggleGradeFilter(event.target.value, true)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Choose a gradeâ€¦</option>{GRADE_OPTIONS.filter(grade => !filters.grades.includes(grade)).map(grade => <option key={grade} value={grade}>{grade}</option>)}</select></label><div className="mt-2 flex flex-wrap gap-1">{filters.grades.map(grade => <button key={grade} type="button" onClick={() => toggleGradeFilter(grade, true)} className="rounded-lg bg-indigo-600 px-2 py-1 text-[11px] font-semibold text-white">{grade} Ã—</button>)}</div></div>}
-            {['farmers', 'buyers'].includes(searchType) && <div className="w-72 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Certification<select aria-label="Choose certifications" value="" onChange={event => event.target.value && toggleCertFilter(event.target.value, true)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Choose certificationâ€¦</option>{CERTIFICATION_TYPES.filter(cert => !filters.certTypes.includes(cert.value)).map(cert => <option key={cert.value} value={cert.value}>{cert.label}</option>)}</select></label><div className="mt-2 flex flex-wrap gap-1">{filters.certTypes.map(cert => <button key={cert} type="button" onClick={() => toggleCertFilter(cert, true)} className="rounded-lg bg-green-600 px-2 py-1 text-[11px] font-semibold text-white">{CERTIFICATION_TYPES.find(item => item.value === cert)?.label || cert} Ã—</button>)}</div></div>}
+            <div className="w-64 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Crops<select aria-label="Choose crops" value="" onChange={event => event.target.value && toggleCropFilter(event.target.value, true)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Choose a crop...</option>{cropPickerOptions.filter(crop => !filters.crops.includes(crop)).map(crop => <option key={crop} value={crop}>{crop}</option>)}</select></label><div className="mt-2 flex flex-wrap gap-1">{filters.crops.map(crop => <button key={crop} type="button" onClick={() => toggleCropFilter(crop, true)} className="rounded-lg bg-brand-700 px-2 py-1 text-[11px] font-semibold text-white">{crop} ×</button>)}</div></div>
+            {['farmers', 'buyers'].includes(searchType) && <div className="w-60 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Crop grade<select aria-label="Choose crop grades" value="" onChange={event => event.target.value && toggleGradeFilter(event.target.value, true)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Choose a grade...</option>{GRADE_OPTIONS.filter(grade => !filters.grades.includes(grade)).map(grade => <option key={grade} value={grade}>{grade}</option>)}</select></label><div className="mt-2 flex flex-wrap gap-1">{filters.grades.map(grade => <button key={grade} type="button" onClick={() => toggleGradeFilter(grade, true)} className="rounded-lg bg-indigo-600 px-2 py-1 text-[11px] font-semibold text-white">{grade} ×</button>)}</div></div>}
+            {['farmers', 'buyers'].includes(searchType) && <div className="w-72 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Certification<select aria-label="Choose certifications" value="" onChange={event => event.target.value && toggleCertFilter(event.target.value, true)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Choose certification...</option>{CERTIFICATION_TYPES.filter(cert => !filters.certTypes.includes(cert.value)).map(cert => <option key={cert.value} value={cert.value}>{cert.label}</option>)}</select></label><div className="mt-2 flex flex-wrap gap-1">{filters.certTypes.map(cert => <button key={cert} type="button" onClick={() => toggleCertFilter(cert, true)} className="rounded-lg bg-green-600 px-2 py-1 text-[11px] font-semibold text-white">{CERTIFICATION_TYPES.find(item => item.value === cert)?.label || cert} ×</button>)}</div></div>}
             <div className="w-64 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Fleet equipment<input aria-label="Search fleet equipment" type="search" value={equipmentFilterSearch} onChange={event => setEquipmentFilterSearch(event.target.value)} placeholder="Search equipment" className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-800"/><select aria-label="Choose fleet equipment" value="" onChange={event => event.target.value && toggleEquipmentFilter(event.target.value, true)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Choose equipment…</option>{equipmentPickerOptions.filter(equipment => !filters.equipment.includes(equipment)).map(equipment => <option key={equipment} value={equipment}>{equipment}</option>)}</select></label><div className="mt-2 flex flex-wrap gap-1">{filters.equipment.map(equipment => <button key={equipment} type="button" onClick={() => toggleEquipmentFilter(equipment, true)} className="rounded-lg bg-blue-600 px-2 py-1 text-[11px] font-semibold text-white">{equipment} ×</button>)}</div></div>
           </div>
         </section>}
@@ -1306,7 +1306,7 @@ saveStateAndNavigate(`/farmer-profile?id=${farmer.id}`);
                             {farmer.distance >= 9999
                               ? (farmer.location || 'Location not set')
                               : farmer.location
-                                ? `${farmer.location} Â· ${Math.round(farmer.distance)} km away`
+                                ? `${farmer.location} · ${Math.round(farmer.distance)} km away`
                                 : `${Math.round(farmer.distance)} km away`}
                           </p>
                         </div>
@@ -1318,12 +1318,9 @@ saveStateAndNavigate(`/farmer-profile?id=${farmer.id}`);
   searchType === 'supplier' ? 'bg-purple-100 text-purple-700':
   isFpoSearch               ? 'bg-teal-100 text-teal-700'    :
   'bg-blue-100 text-blue-700'}`}>
-  {searchType === 'farmers'  ? 'ðŸŒ¾ Farmer'        :
-   searchType === 'wastage'  ? 'â™»ï¸ Wastage Buyer' :
-   searchType === 'supplier' ? 'ðŸ­ Supplier'      :
-   isFpoSearch               ? 'ðŸ¢ FPO'           :
-   'ðŸ›’ Buyer'}
-</span>
+                          <i aria-hidden="true" className={`ph-bold ${searchType === 'farmers' ? 'ph-plant' : searchType === 'wastage' ? 'ph-recycle' : searchType === 'supplier' ? 'ph-storefront' : isFpoSearch ? 'ph-buildings' : 'ph-shopping-cart'}`}></i>
+                          {searchType === 'farmers' ? 'Farmer' : searchType === 'wastage' ? 'Wastage Buyer' : searchType === 'supplier' ? 'Supplier' : isFpoSearch ? 'FPO' : 'Buyer'}
+                        </span>
                         {farmer.rating && (
                           <div className="flex items-center gap-1 bg-amber-50 px-2.5 py-1.5 rounded-lg whitespace-nowrap">
                             <i className="ph-fill ph-star text-amber-500 text-sm"></i>
@@ -1333,61 +1330,24 @@ saveStateAndNavigate(`/farmer-profile?id=${farmer.id}`);
                       </div>
                     </div>
 
-                    {/* Followers */}
-                    <div className="flex gap-3 mb-4">
-                      <button // e.g. Crops button
-onClick={e => {
-  e.stopPropagation();
-  sessionStorage.setItem(SCROLL_KEY, window.scrollY.toString());
-  sessionStorage.setItem(VISIBLE_KEY, visibleCount.toString());
-  sessionStorage.setItem(TYPE_KEY, searchType);
-  sessionStorage.setItem(SEARCH_KEY, searchQuery);   
-  router.push(`/farmer-profile?id=${farmer.id}&tab=followers`);
-}} className="flex items-center gap-1.5 px-3 py-2 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors active:scale-95">
-                        <i className="ph-bold ph-user-circle text-brand-600 text-sm"></i>
-                        <span className="text-xs font-bold text-gray-900">{farmer.followers_count || 0} Followers</span>
-                      </button>
-                      <button // e.g. Crops button
-onClick={e => {
-  e.stopPropagation();
-  sessionStorage.setItem(SCROLL_KEY, window.scrollY.toString());
-  sessionStorage.setItem(VISIBLE_KEY, visibleCount.toString());
-  sessionStorage.setItem(TYPE_KEY, searchType);  
-  sessionStorage.setItem(SEARCH_KEY, searchQuery); 
-  router.push(`/farmer-profile?id=${farmer.id}&tab=following`);
-}} className="flex items-center gap-1.5 px-3 py-2 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors active:scale-95">
-                        <i className="ph-bold ph-user-check text-blue-600 text-sm"></i>
-                        <span className="text-xs font-bold text-gray-900">{farmer.following_count || 0} Following</span>
-                      </button>
-                    </div>
-
                     {/* Crop tags */}
                     {farmer.crops && farmer.crops.length > 0 && (() => {
                       const displayCrops = searchType === 'wastage'
-                        ? farmer.crops.filter((c: any) => c.is_crop_waste)
+                        ? farmer.crops.filter((crop: FarmerCrop & { is_crop_waste?: boolean }) => crop.is_crop_waste)
                         : farmer.crops;
                       return displayCrops.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5 mb-3">
-                          {displayCrops.slice(0, 5).map((crop, i) => (
-                            <span key={i} className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
-  searchType === 'farmers'  ? 'bg-green-100 text-green-800'  :
-  searchType === 'wastage'  ? 'bg-amber-100 text-amber-800'  :
-  searchType === 'supplier' ? 'bg-purple-100 text-purple-800':
-  isFpoSearch               ? 'bg-teal-100 text-teal-800'    :
-  'bg-orange-100 text-orange-800'}`}>
-                              {searchType === 'farmers'  ? 'ðŸŒ¾' :
-                               searchType === 'wastage'  ? 'â™»ï¸' :
-                               searchType === 'supplier' ? 'ðŸ­' : 'ðŸ›’'} {crop.crop_name}
+                          {displayCrops.slice(0, 5).map((crop, index) => (
+                            <span key={`${crop.crop_name}-${index}`} className={`px-2.5 py-1 rounded-full text-xs font-semibold ${searchType === 'farmers' ? 'bg-green-100 text-green-800' : searchType === 'wastage' ? 'bg-amber-100 text-amber-800' : searchType === 'supplier' ? 'bg-purple-100 text-purple-800' : isFpoSearch ? 'bg-teal-100 text-teal-800' : 'bg-orange-100 text-orange-800'}`}>
+                              <i aria-hidden="true" className={`ph-bold ${searchType === 'farmers' ? 'ph-plant' : searchType === 'wastage' ? 'ph-recycle' : searchType === 'supplier' ? 'ph-storefront' : isFpoSearch ? 'ph-buildings' : 'ph-shopping-cart'}`}></i> {crop.crop_name}
                               {crop.certification_type && (() => {
-                                const cert = CERTIFICATION_TYPES.find(c => c.value === crop.certification_type);
-                                return cert ? <span className="ml-1 text-[9px] font-black opacity-80">{cert.icon}</span> : null;
+                                const cert = CERTIFICATION_TYPES.find(item => item.value === crop.certification_type);
+                                return cert ? <i aria-label={cert.label} className={`ph-bold ${cert.icon} ml-1 text-[9px] opacity-80`} /> : null;
                               })()}
-                              {crop.grade && <span className="ml-1 text-[9px] font-black opacity-70">Â·{crop.grade}</span>}
+                              {crop.grade && <span className="ml-1 text-[9px] font-black opacity-70">·{crop.grade}</span>}
                             </span>
                           ))}
-                          {displayCrops.length > 5 && (
-                            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500">+{displayCrops.length - 5} more</span>
-                          )}
+                          {displayCrops.length > 5 && <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500">+{displayCrops.length - 5} more</span>}
                         </div>
                       ) : null;
                     })()}

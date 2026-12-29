@@ -927,7 +927,7 @@ function MachineryDetailsContent() {
                   }}
                   className="flex-1 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-[12px] py-3 font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform"
                 >
-                  <i className="ph-bold ph-directions text-lg"></i>
+                  <i className="ph-bold ph-map-pin-line text-lg"></i>
                   <span className="text-sm">Maps</span>
                 </button>
               </div>
@@ -996,7 +996,7 @@ function MachineryDetailsContent() {
                   }}
                   className="flex-1 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-[12px] py-3 font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform"
                 >
-                  <i className="ph-bold ph-directions text-lg"></i>
+                  <i className="ph-bold ph-map-pin-line text-lg"></i>
                   <span className="text-sm">Maps</span>
                 </button>
               </div>
@@ -1039,7 +1039,7 @@ function MachineryDetailsContent() {
                   </p>
                   {locationStr && (
                     <div className="mt-2 text-xs font-bold text-brand-700 flex items-center gap-1">
-                      <i className="ph-bold ph-directions text-sm"></i> Get Directions
+                      <i className="ph-bold ph-map-pin-line text-sm"></i> Get Directions
                     </div>
                   )}
                 </div>
