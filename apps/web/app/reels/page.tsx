@@ -19,6 +19,7 @@ import { Share } from "@capacitor/share";
 const SCROLL_KEY = "reels_scrollY";
 const INDEX_KEY = "reels_currentIndex";
 const REEL_ID_KEY = "reels_currentReelId";
+const FEED_CACHE_TTL_MS = 5 * 60 * 1000;
 const COLLAPSED_CAPTION_STYLE: CSSProperties = {
   display: "-webkit-box",
   WebkitLineClamp: 2,
@@ -30,6 +31,7 @@ interface Reel {
   id: string;
   user_id: string;
   video_url: string;
+  thumbnail_url?: string | null;
   caption: string;
   likes: number;
   comments: number;
@@ -184,6 +186,10 @@ function ReelsContent() {
   const searchParams = useSearchParams();
   const [reels, setReels] = useState<Reel[]>([]);
   const [loading, setLoading] = useState(true);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
   const [likedReels, setLikedReels] = useState<Set<string>>(new Set());
   const [currentReelIndex, setCurrentReelIndex] = useState(0);
   const [showComments, setShowComments] = useState(false);
@@ -232,17 +238,41 @@ function ReelsContent() {
     const fetchReels = async () => {
       try {
         const filterUserId = searchParams.get("userId");
+        const cacheKey = `reels_feed_${user.id}_${filterUserId || "all"}`;
+        try {
+          const cached = sessionStorage.getItem(cacheKey);
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Date.now() - parsed.savedAt < FEED_CACHE_TTL_MS && Array.isArray(parsed.data)) {
+              setReels(parsed.data);
+              setNextCursor(parsed.nextCursor || null);
+              setHasMore(parsed.hasMore ?? parsed.data.length >= 10);
+              setLikedReels(new Set(parsed.data.filter((reel: Reel) => reel.is_liked).map((reel: Reel) => reel.id)));
+              setFollowingUsers(new Set(parsed.data.filter((reel: Reel) => reel.is_followed).map((reel: Reel) => reel.user_id)));
+              setLoading(false);
+            }
+          }
+        } catch {
+          sessionStorage.removeItem(cacheKey);
+        }
         const apiUrl = filterUserId
           ? getApiUrl(
-              `/api/reels?userId=${filterUserId}&currentUserId=${user.id}&limit=50`
+              `/api/reels?userId=${filterUserId}&currentUserId=${user.id}&limit=10`
             )
-          : getApiUrl(`/api/reels?currentUserId=${user.id}&limit=20`);
+          : getApiUrl(`/api/reels?currentUserId=${user.id}&limit=10`);
 
         const res = await fetch(apiUrl);
         if (res.ok) {
           const response = await res.json();
           const data = response.data || response;
           setReels(data);
+          setNextCursor(response.nextCursor || null);
+          setHasMore(Boolean(response.hasMore));
+          try {
+            sessionStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), data, nextCursor: response.nextCursor || null, hasMore: Boolean(response.hasMore) }));
+          } catch {
+            // Storage can be unavailable or full; the live feed still works.
+          }
           const likedSet = new Set<string>();
           const followingSet = new Set<string>();
           data.forEach((reel: Reel) => {
@@ -732,6 +762,39 @@ function ReelsContent() {
     router.push(`/farmer-profile?id=${userId}`);
   };
 
+  const loadMoreReels = useCallback(async () => {
+    if (!user || !hasMore || !nextCursor || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const filterUserId = searchParams.get("userId");
+      const params = new URLSearchParams({ currentUserId: user.id, cursor: nextCursor, limit: "10" });
+      if (filterUserId) params.set("userId", filterUserId);
+      const response = await fetch(getApiUrl(`/api/reels?${params.toString()}`));
+      if (!response.ok) return;
+      const page = await response.json();
+      const incoming: Reel[] = Array.isArray(page.data) ? page.data : [];
+      setReels((current) => {
+        const knownIds = new Set(current.map((reel) => reel.id));
+        const combined = [...current, ...incoming.filter((reel) => !knownIds.has(reel.id))];
+        try {
+          const cacheKey = `reels_feed_${user.id}_${filterUserId || "all"}`;
+          sessionStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), data: combined, nextCursor: page.nextCursor || null, hasMore: Boolean(page.hasMore) }));
+        } catch {
+          // Keep the loaded page in memory when storage is unavailable.
+        }
+        return combined;
+      });
+      setNextCursor(page.nextCursor || null);
+      setHasMore(Boolean(page.hasMore));
+    } catch (error) {
+      console.error("Failed to load more tales:", error);
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [hasMore, nextCursor, searchParams, user]);
+
   const handleScroll = useCallback(() => {
     if (!scrollContainerRef.current) return;
 
@@ -743,7 +806,8 @@ function ReelsContent() {
     if (newIndex !== currentReelIndex && newIndex < reels.length) {
       setCurrentReelIndex(newIndex);
     }
-  }, [currentReelIndex, reels.length]);
+    if (newIndex >= reels.length - 3) void loadMoreReels();
+  }, [currentReelIndex, loadMoreReels, reels.length]);
 
   if (authLoading || !user) {
     return (
@@ -778,7 +842,12 @@ function ReelsContent() {
       </div>
 
       {/* Tales feed */}
-      {reels.length === 0 ? (
+      {loading && reels.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center gap-4 bg-black" aria-label="Loading tales">
+          <div className="h-10 w-10 rounded-full border-4 border-white/20 border-t-white animate-spin" />
+          <p className="text-sm font-semibold text-white/70">Loading tales…</p>
+        </div>
+      ) : reels.length === 0 ? (
         <div className="flex-1 flex items-center justify-center flex-col gap-4">
           <p className="text-gray-400 text-center text-lg font-semibold">
             No tales yet
@@ -819,9 +888,10 @@ function ReelsContent() {
                       videosRef.current[idx] = el;
                       if (el) el.muted = isMuted;
                     }}
-                    src={reel.video_url}
+                    src={Math.abs(idx - currentReelIndex) <= 1 ? reel.video_url : undefined}
+                    poster={reel.thumbnail_url || undefined}
                     className="w-full h-full object-cover"
-                    preload="metadata"
+                    preload={Math.abs(idx - currentReelIndex) <= 1 ? "metadata" : "none"}
                     playsInline
                     loop
                     onLoadedMetadata={(e) => {
@@ -1037,6 +1107,12 @@ function ReelsContent() {
               </div>
             </div>
           ))}
+          {loadingMore && (
+            <div className="fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/60 px-4 py-2 text-xs font-semibold text-white backdrop-blur">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+              Loading more tales
+            </div>
+          )}
         </div>
       )}
 

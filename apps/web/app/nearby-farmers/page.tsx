@@ -60,6 +60,20 @@ interface Farmer {
   followStatus?: 'none' | 'pending' | 'accepted';
 }
 
+interface NearbyFilters {
+  distance: number;
+  minRating: number;
+  crops: string[];
+  equipment: string[];
+  enableDistance: boolean;
+  country: string;
+  yieldDateFrom: string;
+  yieldDateTo: string;
+  wasteOnly: boolean;
+  grades: string[];
+  certTypes: string[];
+}
+
 const CROP_OPTIONS = [
   'Wheat', 'Rice', 'Corn', 'Barley', 'Oats', 'Soybean',
   'Cotton', 'Sugarcane', 'Tobacco', 'Tea', 'Coffee', 'Cocoa',
@@ -203,7 +217,7 @@ const [supplierType, setSupplierType] = useState<'commodities' | 'equipment'>(
   const [cropFilterSearch, setCropFilterSearch] = useState('');
   const [equipmentFilterSearch, setEquipmentFilterSearch] = useState('');
 
-const defaultFilters = {
+const defaultFilters: NearbyFilters = {
   distance:        50,
   minRating:       0,
   crops:           urlCropFilters,
@@ -217,7 +231,7 @@ const defaultFilters = {
   certTypes:       [] as string[],
 };
 
-const [filters, setFilters] = useState(() => {
+const [filters, setFilters] = useState<NearbyFilters>(() => {
   if (typeof window !== 'undefined') {
     const saved = freshVisit ? null : sessionStorage.getItem(FILTERS_KEY);
     if (saved) {
@@ -277,7 +291,7 @@ const onlineStatuses = useOnlineStatuses(farmerIds);
   return Array.from(seen).sort();
 }, [farmers]);
 
-  const cropPickerOptions = useMemo(() => {
+  const cropPickerOptions = useMemo<string[]>(() => {
     const query = cropFilterSearch.trim().toLowerCase();
     const options = Array.from(new Set([...filters.crops, ...availableCrops, ...CROP_OPTIONS]));
     return options
@@ -290,7 +304,7 @@ const onlineStatuses = useOnlineStatuses(farmerIds);
       });
   }, [availableCrops, cropFilterSearch, filters.crops]);
 
-  const equipmentPickerOptions = useMemo(() => {
+  const equipmentPickerOptions = useMemo<string[]>(() => {
     const query = equipmentFilterSearch.trim().toLowerCase();
     return Array.from(new Set([...filters.equipment, ...EQUIPMENT_OPTIONS]))
       .filter(equip => !query || equip.toLowerCase().includes(query))
@@ -754,6 +768,8 @@ const updateNearbyFilters = (next: typeof filters) => {
     }).catch(() => {});
   };
 
+  const isFpoSearch = searchType === 'fpo';
+
   if (!mounted || loading || !isAuthenticated) {
     return (
       <div className="w-full min-h-[100dvh] bg-brand-50 flex items-center justify-center">
@@ -874,7 +890,7 @@ onClick={() => {
           </>}
         </header>
 
-        {searchType === 'fpo' ? <><RegisteredFpos/><FarmerFpo mode="directory"/></> : <>
+        {isFpoSearch ? <><RegisteredFpos/><FarmerFpo mode="directory"/></> : <>
         {/* Additional filters */}
         {showFilter && (
           <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={() => setShowFilter(false)}>
@@ -1016,7 +1032,7 @@ onClick={() => {
 </div>
 
               {/* Grade */}
-              {(searchType === 'farmers' || searchType === 'buyers'|| searchType === 'fpo') && (
+              {(searchType === 'farmers' || searchType === 'buyers' || isFpoSearch) && (
                 <div className="mb-8">
                   <label className="block text-sm font-bold text-gray-900 mb-3">
                     Crop Grade <span className="text-xs text-gray-400 font-normal">(select any)</span>
@@ -1032,7 +1048,7 @@ onClick={() => {
               )}
 
               {/* Certification */}
-              {searchType === 'farmers' || searchType === 'buyers'|| searchType === 'fpo' && (
+              {(searchType === 'farmers' || searchType === 'buyers' || isFpoSearch) && (
                 <div className="mb-8">
                   <label className="block text-sm font-bold text-gray-900 mb-3">
                     Certification Type <span className="text-xs text-gray-400 font-normal">(select any)</span>
@@ -1178,7 +1194,7 @@ onClick={() => {
           </div>
         </section>
 
-        {searchType !== 'fpo' && <section aria-label="Location filters" className="relative z-10 mb-4 overflow-x-auto hide-scrollbar px-6">
+        {!isFpoSearch && <section aria-label="Location filters" className="relative z-10 mb-4 overflow-x-auto hide-scrollbar px-6">
           <div className="flex w-max min-w-full flex-nowrap items-stretch gap-2 py-1">
             <label className="w-44 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm">Country<select aria-label="Filter by country" value={filters.country} onChange={event => handleCountryChange(event.target.value)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800">{COUNTRY_OPTIONS.map(country => <option key={country}>{country}</option>)}</select></label>
             <label className="w-44 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm">State<select aria-label="Filter by state" value={selectedState} onChange={event => applyLocationFilters(event.target.value, '', '')} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All states</option>{Array.from(new Set(locations.map(item => item.state))).sort().map(state => <option key={state}>{state}</option>)}</select></label>
@@ -1238,7 +1254,7 @@ onClick={() => {
     searchType === 'farmers'  ? 'farmers'       :
     searchType === 'wastage'  ? 'wastage buyers' :
     searchType === 'supplier' ? 'suppliers'      :
-    searchType === 'fpo'      ? 'FPOs'           : 'buyers';
+    isFpoSearch               ? 'FPOs'           : 'buyers';
   return searchQuery
     ? `No ${label} found matching "${searchQuery}"`
     : `No ${label} found with selected filters`;
@@ -1300,12 +1316,12 @@ saveStateAndNavigate(`/farmer-profile?id=${farmer.id}`);
   searchType === 'farmers'  ? 'bg-green-100 text-green-700'  :
   searchType === 'wastage'  ? 'bg-amber-100 text-amber-700'  :
   searchType === 'supplier' ? 'bg-purple-100 text-purple-700':
-  searchType === 'fpo'      ? 'bg-teal-100 text-teal-700'    :
+  isFpoSearch               ? 'bg-teal-100 text-teal-700'    :
   'bg-blue-100 text-blue-700'}`}>
   {searchType === 'farmers'  ? 'ðŸŒ¾ Farmer'        :
    searchType === 'wastage'  ? 'â™»ï¸ Wastage Buyer' :
    searchType === 'supplier' ? 'ðŸ­ Supplier'      :
-   searchType === 'fpo'      ? 'ðŸ¢ FPO'           :
+   isFpoSearch               ? 'ðŸ¢ FPO'           :
    'ðŸ›’ Buyer'}
 </span>
                         {farmer.rating && (
@@ -1357,7 +1373,7 @@ onClick={e => {
   searchType === 'farmers'  ? 'bg-green-100 text-green-800'  :
   searchType === 'wastage'  ? 'bg-amber-100 text-amber-800'  :
   searchType === 'supplier' ? 'bg-purple-100 text-purple-800':
-  searchType === 'fpo'      ? 'bg-teal-100 text-teal-800'    :
+  isFpoSearch               ? 'bg-teal-100 text-teal-800'    :
   'bg-orange-100 text-orange-800'}`}>
                               {searchType === 'farmers'  ? 'ðŸŒ¾' :
                                searchType === 'wastage'  ? 'â™»ï¸' :
@@ -1439,7 +1455,7 @@ onClick={e => {
                             <span className="text-xs font-bold text-gray-900">{farmer.followers_count || 0} Followers</span>
                           </button>
                         </>
-                      ) :  searchType === 'fpo' ? (
+                      ) :  isFpoSearch ? (
   <>
     <button // e.g. Crops button
 onClick={e => {
@@ -1529,7 +1545,7 @@ onClick={e => {
                         const origin = userLocation ? `${userLocation.latitude},${userLocation.longitude}` : '';
                         window.open(`https://www.google.com/maps/dir/?api=1${origin ? `&origin=${origin}` : ''}&destination=${dest}`, '_blank');
                       }} className="flex-1 py-3 bg-purple-50 text-purple-700 rounded-xl font-bold text-sm active:scale-[0.98] transition-transform hover:bg-purple-100 flex items-center justify-center gap-2">
-                        <i className="ph-bold ph-directions"></i>Maps
+                        <i className="ph-bold ph-map-trifold"></i>Maps
                       </button>
                     </div>
                   </div>
