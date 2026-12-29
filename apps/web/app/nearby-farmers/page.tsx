@@ -807,7 +807,7 @@ const updateNearbyFilters = (next: typeof filters) => {
           </div>
 
           {/* Tab toggle */}
-<div dir="rtl" className="flex gap-2 mb-4 overflow-x-auto hide-scrollbar pb-1 overscroll-x-contain">
+<div role="tablist" aria-label="Nearby categories" className="-mx-6 mb-4 flex gap-2 overflow-x-auto overscroll-x-contain px-6 pb-1 hide-scrollbar scroll-smooth">
   {([
     { key: 'farmers', label: 'Farmers', icon: 'ph-plant', active: 'bg-brand-700' },
     { key: 'buyers', label: 'Buyers', icon: 'ph-shopping-cart', active: 'bg-brand-700' },
@@ -817,6 +817,9 @@ const updateNearbyFilters = (next: typeof filters) => {
   ] as const).map(tab => (
     <button
       key={tab.key}
+      role="tab"
+      aria-selected={searchType === tab.key}
+      aria-controls="nearby-results-panel"
 onClick={() => {
   setSearchType(tab.key as any);
   setSortBy('nearby');
@@ -827,7 +830,6 @@ onClick={() => {
     sessionStorage.removeItem(TYPE_KEY);
   }
 }}
-      dir="ltr"
       className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap flex-shrink-0
         ${searchType === tab.key
           ? `${tab.active} text-white shadow-md`
@@ -841,20 +843,23 @@ onClick={() => {
 </div>
 
 {searchType === 'supplier' && (
-  <div className="flex gap-2 mb-4">
+  <div role="tablist" aria-label="Supplier categories" className="-mx-6 mb-4 flex gap-2 overflow-x-auto overscroll-x-contain px-6 pb-1 hide-scrollbar scroll-smooth">
     {([
       { key: 'commodities', label: 'Commodities', icon: 'ph-package' },
       { key: 'equipment', label: 'Equipment', icon: 'ph-tractor' },
     ] as const).map(tab => (
       <button
         key={tab.key}
+        role="tab"
+        aria-selected={supplierType === tab.key}
+        aria-controls="nearby-results-panel"
         onClick={() => {
           setSupplierType(tab.key);
           setSortBy('nearby');
           sessionStorage.removeItem(SCROLL_KEY);
           sessionStorage.removeItem(VISIBLE_KEY);
         }}
-        className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition ${
+        className={`flex shrink-0 items-center justify-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-bold transition ${
           supplierType === tab.key ? 'bg-purple-600 text-white shadow-md' : 'bg-white text-purple-700 shadow-soft'
         }`}
       >
@@ -890,7 +895,7 @@ onClick={() => {
           </>}
         </header>
 
-        {isFpoSearch ? <><RegisteredFpos/><FarmerFpo mode="directory"/></> : <>
+        {isFpoSearch ? <section id="nearby-results-panel" role="tabpanel" aria-label="Nearby FPO results"><RegisteredFpos/><FarmerFpo mode="directory"/></section> : <>
         {/* Additional filters */}
         {showFilter && (
           <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={() => setShowFilter(false)}>
@@ -1194,7 +1199,7 @@ onClick={() => {
           </div>
         </section>
 
-        {!isFpoSearch && <section aria-label="Location filters" className="relative z-10 mb-4 overflow-x-auto hide-scrollbar px-6">
+        {!isFpoSearch && <section role="region" aria-label={`${searchType} filters`} tabIndex={0} className="relative z-10 mb-4 overflow-x-auto overscroll-x-contain hide-scrollbar px-6 scroll-smooth">
           <div className="flex w-max min-w-full flex-nowrap items-stretch gap-2 py-1">
             <label className="w-44 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm">Country<select aria-label="Filter by country" value={filters.country} onChange={event => handleCountryChange(event.target.value)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800">{COUNTRY_OPTIONS.map(country => <option key={country}>{country}</option>)}</select></label>
             <label className="w-44 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm">State<select aria-label="Filter by state" value={selectedState} onChange={event => applyLocationFilters(event.target.value, '', '')} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All states</option>{Array.from(new Set(locations.map(item => item.state))).sort().map(state => <option key={state}>{state}</option>)}</select></label>
@@ -1212,7 +1217,7 @@ onClick={() => {
         </section>}
 
         {/* Results list */}
-        <section className="px-6 relative z-10 flex flex-col gap-5">
+        <section id="nearby-results-panel" role="tabpanel" aria-label="Nearby results" className="px-6 relative z-10 flex flex-col gap-5">
           {loadingFarmers ? (
             <div className="flex items-center justify-center py-10">
               <div className="w-10 h-10 rounded-full border-4 border-brand-200 border-t-brand-600 animate-spin"></div>
