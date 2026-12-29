@@ -15,12 +15,20 @@ const SEARCH_KEY = 'machinery_search';
 const SORT_KEY = 'machinery_sort';
 const VISIBLE_KEY = 'machinery_visibleCount';
 
+type MachineryFilters = {
+  priceMin: number;
+  priceMax: number;
+  distance: number;
+  startDate: string;
+  endDate: string;
+  equipmentTypes: string[];
+};
+
 export default function MachineryListPage() {
   const router = useRouter();
   const { isAuthenticated, loading } = useAuth();
   const [mounted, setMounted] = useState(false);
-  const [showFilter, setShowFilter] = useState(false);
-  const [showSortMenu, setShowSortMenu] = useState(false);
+    const [showSortMenu, setShowSortMenu] = useState(false);
 
   const DEFAULT_FILTERS = {
     priceMin: 0,
@@ -48,7 +56,7 @@ export default function MachineryListPage() {
     return sessionStorage.getItem(SORT_KEY) || 'distance';
   };
 
-  const [filters, setFilters] = useState(getSavedFilters);
+  const [filters, setFilters] = useState<MachineryFilters>(getSavedFilters);
   const [searchQuery, setSearchQuery] = useState(getSavedSearch);
   const [sortBy, setSortBy] = useState(getSavedSort);
   
@@ -64,7 +72,7 @@ export default function MachineryListPage() {
   const pendingScrollRef = useRef<number | null>(null);
   const isRestoringRef = useRef(false);
 
-  // ✅ MOVE THIS UP
+  // âœ… MOVE THIS UP
   const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
     const R = 6371;
     const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -358,7 +366,7 @@ export default function MachineryListPage() {
     setSearchQuery('');
   };
 
-  // ✅ SAVE STATE before navigating to machinery details
+  // âœ… SAVE STATE before navigating to machinery details
   const saveStateAndNavigate = (machineId: string) => {
     sessionStorage.setItem(SCROLL_KEY, window.scrollY.toString());
     sessionStorage.setItem(FILTERS_KEY, JSON.stringify(filters));
@@ -423,10 +431,6 @@ export default function MachineryListPage() {
                 </button>
                 <h1 className="text-2xl font-bold text-gray-900">Available Fleet</h1>
             </div>
-            <button className="relative w-10 h-10 rounded-full bg-white shadow-soft flex items-center justify-center text-brand-700 active:scale-95 transition-transform" onClick={() => setShowFilter(!showFilter)}>
-                <i className="ph-bold ph-sliders-horizontal text-lg"></i>
-                <span className="absolute top-0 right-0 w-2.5 h-2.5 bg-accent border-2 border-white rounded-full"></span>
-            </button>
         </div>
         
         {/* Search by Name */}
@@ -442,128 +446,21 @@ export default function MachineryListPage() {
         </div>
     </header>
 
-    {/* Filter Modal - Top Popup */}
-    {showFilter && (
-      <div className="app-dialog-overlay fixed inset-0 bg-black/50 z-50 flex items-center justify-center" onClick={() => setShowFilter(false)}>
-        <div className="w-full mx-4 bg-white rounded-2xl p-6 max-w-sm shadow-2xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-xl font-bold text-gray-900">Filter Equipment</h2>
-            <button onClick={() => setShowFilter(false)} className="text-gray-500 hover:text-gray-900">
-              <i className="ph-bold ph-x text-xl"></i>
-            </button>
+    {/* Marketplace-style fleet filter slider */}
+    <section className="relative z-10 mb-5 px-6">
+      <div role="region" aria-label="Fleet filters" tabIndex={0} className="-mx-6 overflow-x-auto overscroll-x-contain px-6 pb-2 hide-scrollbar">
+        <div className="flex w-max items-end gap-2">
+          <div className="flex shrink-0 gap-2 self-end">
+            <button onClick={handleResetFilters} className={`rounded-xl px-4 py-2.5 text-xs font-bold ${filters.equipmentTypes.length === 0 ? 'bg-brand-800 text-white' : 'bg-white text-gray-700 shadow-soft'}`}>All equipment</button>
+            {equipmentOptions.map(option => <button key={option.id} onClick={() => toggleEquipmentType(option.id)} aria-pressed={filters.equipmentTypes.includes(option.id)} className={`rounded-xl px-4 py-2.5 text-xs font-bold whitespace-nowrap ${filters.equipmentTypes.includes(option.id) ? 'bg-brand-800 text-white' : 'bg-white text-gray-700 shadow-soft'}`}>{option.label}</button>)}
           </div>
-
-          {/* Price Range */}
-          <div className="mb-6">
-            <label className="block text-sm font-bold text-gray-900 mb-3">Daily Rate: ₹{filters.priceMin} – ₹{filters.priceMax.toLocaleString()}</label>
-            <input
-              type="range"
-              min="0"
-              max="500000"
-              step="500"
-              value={filters.priceMax}
-              onChange={(e) => setFilters({...filters, priceMax: parseInt(e.target.value)})}
-              className="w-full h-2 bg-brand-200 rounded-lg appearance-none cursor-pointer accent-brand-700"
-            />
-          </div>
-
-          {/* Distance */}
-          <div className="mb-6">
-            <label className="block text-sm font-bold text-gray-900 mb-3">Distance: {filters.distance === 100 ? 'All' : `${filters.distance} km`}</label>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={filters.distance}
-              onChange={(e) => setFilters({...filters, distance: parseInt(e.target.value)})}
-              className="w-full h-2 bg-brand-200 rounded-lg appearance-none cursor-pointer accent-brand-700"
-            />
-          </div>
-
-          {/* Equipment Types */}
-          <div className="mb-6">
-            <label className="block text-sm font-bold text-gray-900 mb-3">Equipment Types</label>
-            <div className="grid grid-cols-2 gap-3">
-              {equipmentOptions.map(option => (
-                <button
-                  key={option.id}
-                  onClick={() => toggleEquipmentType(option.id)}
-                  className={`px-4 py-2.5 rounded-lg font-medium text-sm transition-all ${
-                    filters.equipmentTypes.includes(option.id)
-                      ? 'bg-brand-700 text-white shadow-md'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Date Range */}
-          <div className="mb-6">
-            <label className="block text-sm font-bold text-gray-900 mb-3">Select Dates</label>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-2">From Date</label>
-<input 
-  type="date"
-  min={today}
-  value={filters.startDate}
-  onChange={(e) => setFilters({...filters, startDate: e.target.value})}
-  className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:border-brand-700"
-/>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-2">To Date</label>
-<input 
-  type="date"
-  min={filters.startDate || today}
-  value={filters.endDate}
-  onChange={(e) => setFilters({...filters, endDate: e.target.value})}
-  className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:border-brand-700"
-/>
-              </div>
-            </div>
-          </div>
-
-          {/* Apply Filters */}
-          <button 
-            onClick={() => setShowFilter(false)}
-            className="w-full py-3.5 bg-brand-700 text-white rounded-xl font-bold text-sm active:scale-[0.98] transition-transform"
-          >
-            Apply Filters
-          </button>
+          <label className="w-44 shrink-0 text-xs font-bold text-gray-700">Daily rate: ₹{filters.priceMin} – ₹{filters.priceMax.toLocaleString()}<input aria-label="Maximum daily rate" type="range" min="0" max="500000" step="500" value={filters.priceMax} onChange={event => setFilters({...filters, priceMax: Number(event.target.value)})} className="mt-2 block w-full accent-brand-700" /></label>
+          <label className="w-36 shrink-0 text-xs font-bold text-gray-700">Distance: {filters.distance >= 5000 ? 'All' : `${filters.distance} km`}<input aria-label="Maximum distance" type="range" min="0" max="5000" step="25" value={filters.distance} onChange={event => setFilters({...filters, distance: Number(event.target.value)})} className="mt-2 block w-full accent-brand-700" /></label>
+          <label className="w-40 shrink-0 text-xs font-bold text-gray-700">From date<input aria-label="Available from date" type="date" min={today} value={filters.startDate} onChange={event => setFilters({...filters, startDate: event.target.value, endDate: event.target.value && filters.endDate && filters.endDate < event.target.value ? '' : filters.endDate})} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800 shadow-soft" /></label>
+          <label className="w-40 shrink-0 text-xs font-bold text-gray-700">To date<input aria-label="Available to date" type="date" min={filters.startDate || today} value={filters.endDate} onChange={event => setFilters({...filters, endDate: event.target.value})} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800 shadow-soft" /></label>
+          <label className="w-40 shrink-0 text-xs font-bold text-gray-700">Sort fleet<select aria-label="Sort fleet" value={sortBy} onChange={event => setSortBy(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800 shadow-soft"><option value="distance">Nearest first</option><option value="price">Lowest price</option><option value="rating">Top rated</option></select></label>
         </div>
       </div>
-    )}
-
-    {/* Filter Chips */}
-    <section className="mb-6 relative z-10">
-        <div dir="rtl" className="flex gap-3 overflow-x-auto overscroll-x-contain hide-scrollbar px-6 pb-2">
-            <button 
-              onClick={handleResetFilters}
-              className={`px-5 py-2.5 rounded-[14px] text-sm font-bold whitespace-nowrap active:scale-95 transition-transform ${
-                filters.equipmentTypes.length === 0
-                  ? 'bg-brand-800 text-white shadow-lg shadow-brand-800/20'
-                  : 'bg-white text-gray-600 shadow-soft'
-              }`}>
-                All Equipment
-            </button>
-            {equipmentOptions.map(option => (
-              <button
-                key={option.id}
-                onClick={() => toggleEquipmentType(option.id)}
-                className={`px-5 py-2.5 rounded-[14px] text-sm font-bold whitespace-nowrap active:scale-95 transition-transform ${
-                  filters.equipmentTypes.includes(option.id)
-                    ? 'bg-brand-800 text-white shadow-lg shadow-brand-800/20'
-                    : 'bg-white text-gray-600 shadow-soft'
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-        </div>
     </section>
 
     {/* Sort Bottom Sheet */}
@@ -609,7 +506,7 @@ export default function MachineryListPage() {
         </button>
     </section>
 
-    {/* List View — 1 column */}
+    {/* List View â€” 1 column */}
     <section className="px-4 relative z-10">
         {/* Skeleton cards while loading */}
         {machineryData.length === 0 && isAuthenticated && (
@@ -664,7 +561,7 @@ export default function MachineryListPage() {
             className={`group bg-white rounded-[24px] overflow-hidden shadow-sm transition-all duration-300 relative border border-gray-100 ${machine.is_unavailable ? 'opacity-60 cursor-not-allowed' : 'hover:shadow-xl cursor-pointer active:scale-[0.98]'}`}
             onClick={() => { if (!machine.is_unavailable) saveStateAndNavigate(machine.id); }}
           >
-            {/* Image Section — wide landscape */}
+            {/* Image Section â€” wide landscape */}
             <div className="relative w-full aspect-[16/9] overflow-hidden bg-gray-50">
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-green-50/40 to-emerald-100/40">
                 <div className="w-16 h-16 rounded-3xl bg-white/60 flex items-center justify-center shadow-inner backdrop-blur-xl border border-white/50">
@@ -754,7 +651,7 @@ export default function MachineryListPage() {
                 </div>
                 <div className="text-left mt-3">
                   <span className="text-gray-400 text-[9px] md:text-[10px] font-bold uppercase tracking-tight block">Daily rate</span>
-                  <span className="text-emerald-700 font-black text-lg md:text-2xl">₹{machine.price}</span>
+                  <span className="text-emerald-700 font-black text-lg md:text-2xl">â‚¹{machine.price}</span>
                   <span className="text-gray-400 text-[10px] md:text-sm font-bold">/day</span>
                 </div>
               </div>

@@ -1,25 +1,31 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
+
 
 export default function AdSplash({ onDone }: { onDone: () => void }) {
   const [progress, setProgress] = useState(0);
   const [fading, setFading] = useState(false);
 
+
+
   useEffect(() => {
+
+
     const interval = setInterval(() => {
       setProgress(p => {
         if (p >= 100) { clearInterval(interval); return 100; }
         return p + (100 / 30);
       });
     }, 100);
-const fadeTimer = setTimeout(() => setFading(true), 1500);
-const doneTimer = setTimeout(() => onDone(), 2000);
+const fadeTimer = setTimeout(() => setFading(true), 3500);
+const doneTimer = setTimeout(() => onDone(), 4000);
     return () => { clearInterval(interval); clearTimeout(fadeTimer); clearTimeout(doneTimer); };
   }, [onDone]);
 
   return (
     <div
+
       className="fixed inset-0 z-[999] flex flex-col items-center justify-center overflow-hidden"
       style={{
         opacity: fading ? 0 : 1,
@@ -39,7 +45,7 @@ const doneTimer = setTimeout(() => onDone(), 2000);
         className="absolute top-12 right-5 text-white/60 text-xs font-bold px-3 py-1.5 rounded-full"
         style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)' }}
       >
-        Skip ✕
+        Skip
       </button>
 
       {/* Content */}
@@ -64,7 +70,7 @@ const doneTimer = setTimeout(() => onDone(), 2000);
         {/* Subtitle */}
         <p className="text-sm font-semibold mt-3 mb-5 max-w-[260px] leading-relaxed"
           style={{ color: 'rgba(187,247,208,0.75)', animation: 'fadeUp 0.6s ease forwards 0.35s', opacity: 0 }}>
-          Your global farmer & buyer network — built for the fields.
+          Your global farmer and buyer network, built for the fields.
         </p>
 
         {/* Belief tags */}
@@ -72,9 +78,9 @@ const doneTimer = setTimeout(() => onDone(), 2000);
           style={{ animation: 'fadeUp 0.6s ease forwards 0.85s', opacity: 0 }}>
           {[
             { label: 'Connect Farmers', color: 'rgba(74,222,128,0.15)', border: 'rgba(74,222,128,0.3)', text: '#86efac' },
-            { label: 'Rent Equipment',  color: 'rgba(250,204,21,0.12)', border: 'rgba(250,204,21,0.25)', text: '#fde68a' },
-            { label: 'Find Buyers',     color: 'rgba(96,165,250,0.12)', border: 'rgba(96,165,250,0.25)', text: '#bfdbfe' },
-            { label: 'Grow Together',   color: 'rgba(251,113,133,0.12)',border: 'rgba(251,113,133,0.25)',text: '#fecdd3' },
+            { label: 'Rent Equipment', color: 'rgba(250,204,21,0.12)', border: 'rgba(250,204,21,0.25)', text: '#fde68a' },
+            { label: 'Find Buyers', color: 'rgba(96,165,250,0.12)', border: 'rgba(96,165,250,0.3)', text: '#bfdbfe' },
+            { label: 'Grow Together', color: 'rgba(251,113,133,0.12)', border: 'rgba(251,113,133,0.25)', text: '#fecdd3' },
           ].map(tag => (
             <span key={tag.label}
               className="text-[11px] font-bold px-3 py-1 rounded-full"

@@ -211,9 +211,9 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
                   <UserAvatar image={user?.image || ''} name={user?.name || 'My Profile'} size={40} className="size-10 shrink-0 rounded-full border border-green-200 bg-white object-cover" />
                   <h2 id="cofarmz-side-nav-title" className="truncate text-base font-black tracking-tight text-green-950">{user?.name || 'My Profile'}</h2>
                 </Link>
-                {myFpo && <Link href="/fpo-group" onClick={closeDrawer} className="mt-2 flex min-w-0 items-center gap-2 rounded-lg pl-[52px] text-xs font-bold text-green-800 hover:text-green-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                {isAuthenticated && <Link href={myFpo ? '/fpo-group' : '/digital-fpos'} onClick={closeDrawer} className="mt-2 flex min-w-0 items-center gap-2 rounded-lg pl-[52px] text-xs font-bold text-green-800 hover:text-green-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
                   <i aria-hidden="true" className="ph-fill ph-users-three shrink-0 text-base" />
-                  <span className="truncate">{myFpo.taluk || myFpo.district ? `${myFpo.taluk || myFpo.district} Digital FPO` : myFpo.name || 'My FPO group'}</span>
+                  <span className="truncate">{myFpo ? (myFpo.taluk || myFpo.district ? `${myFpo.taluk || myFpo.district} Digital FPO` : myFpo.name || 'My FPO group') : 'Digital FPOs'}</span>
                 </Link>}
               </div>
               <button
