@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, Suspense } from 'react';
@@ -403,10 +403,10 @@ setEquipmentSupplierResults(normalize(equipmentSuppliersData).filter(s => s.role
           </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
             {[
-              { label: 'Buyers', description: 'Find fresh produce and great deals.', type: 'buyers', icon: 'ph-shopping-cart', color: 'from-green-400 to-green-600' },
+              { label: 'Buyers', description: 'Discover buyers and connect with potential customers.', type: 'buyers', icon: 'ph-shopping-cart', color: 'from-green-400 to-green-600' },
               { label: 'Farmers', description: 'Discover local growers and their produce.', type: 'farmers', icon: 'ph-plant', color: 'from-sky-400 to-blue-600' },
               { label: 'Suppliers', description: 'Connect with trusted commodity and equipment partners.', type: 'supplier', icon: 'ph-truck', color: 'from-amber-400 to-orange-500' },
-              { label: 'Wastage Buyers', description: 'Turn agricultural surplus into value.', type: 'wastage', icon: 'ph-recycle', color: 'from-purple-400 to-purple-600' },
+              { label: 'Wastage Buyers', description: 'Discover wastage buyers and connect with interested purchasers.', type: 'wastage', icon: 'ph-recycle', color: 'from-purple-400 to-purple-600' },
             ].map(category => (
               <button
                 key={category.type}
