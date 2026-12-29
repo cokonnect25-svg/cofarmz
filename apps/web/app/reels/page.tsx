@@ -12,6 +12,7 @@ import {
 import { Suspense } from "react";
 import { Heart, MessageCircle, Send, ArrowLeft, X, Trash2 } from "lucide-react";
 import { getApiUrl } from "@/lib/api";
+import { readCachedReelsFeed, requestReelsFeed, writeCachedReelsFeed } from "@/lib/reels-feed-cache";
 import { buildOpenUrl } from "@/lib/deep-link";
 import { Capacitor } from "@capacitor/core";
 import { Share } from "@capacitor/share";
@@ -19,7 +20,6 @@ import { Share } from "@capacitor/share";
 const SCROLL_KEY = "reels_scrollY";
 const INDEX_KEY = "reels_currentIndex";
 const REEL_ID_KEY = "reels_currentReelId";
-const FEED_CACHE_TTL_MS = 5 * 60 * 1000;
 const COLLAPSED_CAPTION_STYLE: CSSProperties = {
   display: "-webkit-box",
   WebkitLineClamp: 2,
@@ -238,49 +238,29 @@ function ReelsContent() {
     const fetchReels = async () => {
       try {
         const filterUserId = searchParams.get("userId");
-        const cacheKey = `reels_feed_${user.id}_${filterUserId || "all"}`;
-        try {
-          const cached = sessionStorage.getItem(cacheKey);
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            if (Date.now() - parsed.savedAt < FEED_CACHE_TTL_MS && Array.isArray(parsed.data)) {
-              setReels(parsed.data);
-              setNextCursor(parsed.nextCursor || null);
-              setHasMore(parsed.hasMore ?? parsed.data.length >= 10);
-              setLikedReels(new Set(parsed.data.filter((reel: Reel) => reel.is_liked).map((reel: Reel) => reel.id)));
-              setFollowingUsers(new Set(parsed.data.filter((reel: Reel) => reel.is_followed).map((reel: Reel) => reel.user_id)));
-              setLoading(false);
-            }
-          }
-        } catch {
-          sessionStorage.removeItem(cacheKey);
+        const cached = readCachedReelsFeed<Reel>(user.id, filterUserId);
+        if (cached) {
+          setReels(cached.data);
+          setNextCursor(cached.nextCursor);
+          setHasMore(cached.hasMore);
+          setLikedReels(new Set(cached.data.filter((reel) => reel.is_liked).map((reel) => reel.id)));
+          setFollowingUsers(new Set(cached.data.filter((reel) => reel.is_followed).map((reel) => reel.user_id)));
+          setLoading(false);
         }
-        const apiUrl = filterUserId
-          ? getApiUrl(
-              `/api/reels?userId=${filterUserId}&currentUserId=${user.id}&limit=10`
-            )
-          : getApiUrl(`/api/reels?currentUserId=${user.id}&limit=10`);
-
-        const res = await fetch(apiUrl);
-        if (res.ok) {
-          const response = await res.json();
-          const data = response.data || response;
-          setReels(data);
-          setNextCursor(response.nextCursor || null);
-          setHasMore(Boolean(response.hasMore));
-          try {
-            sessionStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), data, nextCursor: response.nextCursor || null, hasMore: Boolean(response.hasMore) }));
-          } catch {
-            // Storage can be unavailable or full; the live feed still works.
-          }
-          const likedSet = new Set<string>();
-          const followingSet = new Set<string>();
-          data.forEach((reel: Reel) => {
-            if (reel.is_liked) likedSet.add(reel.id);
-            if (reel.is_followed) followingSet.add(reel.user_id);
-          });
-          setLikedReels(likedSet);
-          setFollowingUsers(followingSet);
+        const initialLimit = searchParams.get("reelId") ? 50 : 20;
+        const response = await requestReelsFeed(user.id, filterUserId, initialLimit);
+        const data = response.data;
+        setReels(data);
+        setNextCursor(response.nextCursor);
+        setHasMore(response.hasMore);
+        const likedSet = new Set<string>();
+        const followingSet = new Set<string>();
+        data.forEach((reel: Reel) => {
+          if (reel.is_liked) likedSet.add(reel.id);
+          if (reel.is_followed) followingSet.add(reel.user_id);
+        });
+        setLikedReels(likedSet);
+        setFollowingUsers(followingSet);
 
           // Check for saved scroll position first
           const savedScroll = sessionStorage.getItem(SCROLL_KEY);
@@ -314,10 +294,6 @@ function ReelsContent() {
               }, 100);
             }
           }
-        } else {
-          const errorData = await res.json();
-          console.error("Error fetching reels:", res.status, errorData);
-        }
       } catch (error) {
         console.error(
           "Error fetching reels:",
@@ -768,7 +744,7 @@ function ReelsContent() {
     setLoadingMore(true);
     try {
       const filterUserId = searchParams.get("userId");
-      const params = new URLSearchParams({ currentUserId: user.id, cursor: nextCursor, limit: "10" });
+      const params = new URLSearchParams({ currentUserId: user.id, cursor: nextCursor, limit: "20" });
       if (filterUserId) params.set("userId", filterUserId);
       const response = await fetch(getApiUrl(`/api/reels?${params.toString()}`));
       if (!response.ok) return;
@@ -777,12 +753,7 @@ function ReelsContent() {
       setReels((current) => {
         const knownIds = new Set(current.map((reel) => reel.id));
         const combined = [...current, ...incoming.filter((reel) => !knownIds.has(reel.id))];
-        try {
-          const cacheKey = `reels_feed_${user.id}_${filterUserId || "all"}`;
-          sessionStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), data: combined, nextCursor: page.nextCursor || null, hasMore: Boolean(page.hasMore) }));
-        } catch {
-          // Keep the loaded page in memory when storage is unavailable.
-        }
+        writeCachedReelsFeed(user.id, { data: combined, nextCursor: page.nextCursor || null, hasMore: Boolean(page.hasMore) }, filterUserId);
         return combined;
       });
       setNextCursor(page.nextCursor || null);

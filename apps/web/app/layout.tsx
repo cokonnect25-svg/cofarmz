@@ -1,6 +1,11 @@
 'use client';
 
 import "./globals.css";
+import "@phosphor-icons/web/regular";
+import "@phosphor-icons/web/bold";
+import "@phosphor-icons/web/light";
+import "@phosphor-icons/web/fill";
+import "@phosphor-icons/web/duotone";
 import { AppGenProvider } from "@/components/appgen-provider";
 import TopNav from "@/app/components/TopNav";
 import Footer from "@/app/components/Footer";
@@ -12,7 +17,6 @@ import PhoneVerificationGate from "@/app/components/PhoneVerificationGate";
 import WhatsAppReturn from "@/app/components/WhatsAppReturn";
 import NativePushNotifications from "@/app/components/NativePushNotifications";
 import MandatoryUpdateGate from "@/app/components/MandatoryUpdateGate";
-import Script from "next/script";
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
@@ -25,6 +29,7 @@ import { BookingRequestsProvider } from '@/hooks/useBookingRequests';
 import { useHeartbeat } from '@/hooks/useHeartbeat';
 import { getApiUrl } from "@/lib/api";
 import { getNativePathFromSharedUrl } from "@/lib/deep-link";
+import { prefetchReelsFeed } from "@/lib/reels-feed-cache";
 
 const TOP_NAV_H = 64;
 const BOTTOM_NAV_H = 60;
@@ -43,6 +48,11 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
   }, []);
 
    useHeartbeat(user?.id);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) return;
+    void prefetchReelsFeed(user.id).catch(() => {});
+  }, [isAuthenticated, user?.id]);
 
   useEffect(() => {
     if (!pathname) return;
@@ -112,12 +122,6 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-col min-h-[100dvh]">
       <BookingRequestsProvider userId={isAuthenticated ? user?.id : undefined}>
-        {/* Phosphor icons - lazy loaded */}
-        <Script
-          src="https://unpkg.com/@phosphor-icons/web"
-          strategy="lazyOnload"
-        />
-
         {showSplash && <AdSplash onDone={() => setShowSplash(false)} />}
         {!isFullscreenRoute && <TopNav />}
 
