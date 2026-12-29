@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { getApiUrl } from '@/lib/api';
 import { fpoFetch as authenticatedFetch } from '@/lib/fpo-fetch';
+import { shouldReloadForTranslation } from '@/lib/translation-refresh';
 import { Bell, MessageCircleMore } from 'lucide-react';
 import SideNav from '@/app/components/SideNav';
 import GooglePlayBadge from '@/app/components/GooglePlayBadge';
@@ -85,7 +86,10 @@ const [pendingCount, setPendingCount] = useState(0);
         setSelectedLang(language);
         window.localStorage.setItem('cofarmz_language', language);
         const cookieLanguage = document.cookie.match(/googtrans=\/en\/([a-z]+)/)?.[1];
-        if (language !== cookieLanguage) {
+        const reloadKey = 'cofarmz_translate_reload_language';
+        const inSync = language === 'en' ? !cookieLanguage : language === cookieLanguage;
+        if (shouldReloadForTranslation(language, cookieLanguage, window.sessionStorage.getItem(reloadKey) === language)) {
+          window.sessionStorage.setItem(reloadKey, language);
           if (language === 'en') {
             document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
             document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; domain=.${window.location.hostname}`;
@@ -93,7 +97,7 @@ const [pendingCount, setPendingCount] = useState(0);
             document.cookie = `googtrans=/en/${language}; path=/; max-age=31536000; SameSite=Lax`;
           }
           window.location.reload();
-        }
+        } else if (inSync) window.sessionStorage.removeItem(reloadKey);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -262,6 +266,7 @@ const handleOpenNotifPanel = () => {
                   if (!lang) return;
                   setSelectedLang(lang);
                   window.localStorage.setItem('cofarmz_language', lang);
+                  window.sessionStorage.setItem('cofarmz_translate_reload_language', lang);
                   await authenticatedFetch('/api/users/language', {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
