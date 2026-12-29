@@ -333,15 +333,9 @@ export default function PhoneVerificationGate({ user, pathname }: { user: any; p
     );
   }
   if (user?.id && !hiddenByRoute && (loading || profile?.id !== user.id)) {
-    return (
-      <div role="dialog" aria-modal="true" aria-label="Checking phone verification" className="app-dialog-overlay fixed inset-0 z-[10050] flex items-center justify-center bg-black/60 px-4">
-        <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-          <p role="status" className="text-sm font-semibold text-gray-700">
-            Checking your phone verification...
-          </p>
-        </div>
-      </div>
-    );
+    // Keep the app usable while checking the saved verification status.
+    // The OTP dialog below only renders after the server confirms it is needed.
+    return null;
   }
   if (!shouldVerify) return null;
   const otpSent = !!confirmation || !!nativeVerificationId;
