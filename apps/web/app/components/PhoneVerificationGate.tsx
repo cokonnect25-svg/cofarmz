@@ -74,6 +74,7 @@ export default function PhoneVerificationGate({ user, pathname }: { user: any; p
   const [nativeVerificationId, setNativeVerificationId] = useState<string | null>(null);
   const verifierRef = useRef<RecaptchaVerifierType | null>(null);
   const knownProfileRef = useRef<Profile | null>(null);
+  const checkedUserRef = useRef<string | null>(null);
 
   async function applyPendingWhatsAppOptIn() {
     if (localStorage.getItem("cofarmz_pending_whatsapp_opt_in") !== "1") return;
@@ -97,10 +98,12 @@ export default function PhoneVerificationGate({ user, pathname }: { user: any; p
     if (!user?.id || hiddenByRoute) {
       if (!user?.id) {
         knownProfileRef.current = null;
+        checkedUserRef.current = null;
         setProfile(null);
       }
       return;
     }
+    if (checkedUserRef.current === user.id) return;
 
     let cancelled = false;
     const controller = new AbortController();
@@ -132,6 +135,7 @@ export default function PhoneVerificationGate({ user, pathname }: { user: any; p
       .then((data) => {
         if (cancelled || !data) return;
         knownProfileRef.current = data;
+        checkedUserRef.current = user.id;
         setProfile(data);
         if (data.phone_verified === true) void applyPendingWhatsAppOptIn();
         const locationCountryCode = getCountryCodeFromLocation(data.location);
@@ -153,22 +157,7 @@ export default function PhoneVerificationGate({ user, pathname }: { user: any; p
       controller.abort();
       window.clearTimeout(timeout);
     };
-  }, [user?.id, hiddenByRoute, pathname, refreshKey]);
-
-  useEffect(() => {
-    const refresh = () => {
-      // Returning from reCAPTCHA/native OTP must preserve the active challenge.
-      if (document.visibilityState === "visible" && !sending && !verifying && !confirmation && !nativeVerificationId) {
-        setRefreshKey((value) => value + 1);
-      }
-    };
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [sending, verifying, confirmation, nativeVerificationId]);
+  }, [user?.id, hiddenByRoute, refreshKey]);
 
   useEffect(() => () => {
     verifierRef.current?.clear();
@@ -180,6 +169,7 @@ export default function PhoneVerificationGate({ user, pathname }: { user: any; p
       const updatedProfile = (event as CustomEvent<Profile>).detail;
       if (!updatedProfile || updatedProfile.id !== user?.id) return;
 
+      checkedUserRef.current = null;
       setRefreshKey((value) => value + 1);
     };
 
@@ -325,7 +315,7 @@ export default function PhoneVerificationGate({ user, pathname }: { user: any; p
           <p role="alert" className="text-sm font-semibold text-gray-700">
             Could not check your phone verification. Please retry.
           </p>
-          <button type="button" onClick={() => setRefreshKey(value => value + 1)} className="mt-4 w-full rounded-2xl bg-green-600 px-4 py-3 text-sm font-black text-white">
+          <button type="button" onClick={() => { checkedUserRef.current = null; setRefreshKey(value => value + 1); }} className="mt-4 w-full rounded-2xl bg-green-600 px-4 py-3 text-sm font-black text-white">
             Retry
           </button>
         </div>
