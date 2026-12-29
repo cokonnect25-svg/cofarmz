@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -12,8 +12,8 @@ import GooglePlayBadge from '@/app/components/GooglePlayBadge';
 
 
 // Two separate keys:
-// NOTIF_SEEN_KEY  → "since" cursor for the API – updated after each successful fetch
-// NOTIF_READ_KEY  → unread boundary – only updated when the user opens the panel
+// NOTIF_SEEN_KEY  â†’ "since" cursor for the API â€“ updated after each successful fetch
+// NOTIF_READ_KEY  â†’ unread boundary â€“ only updated when the user opens the panel
 const NOTIF_SEEN_KEY = 'cofarmz_notif_seen_at';
 const NOTIF_READ_KEY = 'cofarmz_notif_read_at';
 
@@ -59,7 +59,12 @@ export default function TopNav() {
 
   const isActive = (path: string) => pathname === path;
 
-  const [selectedLang, setSelectedLang] = useState('en');
+  const [selectedLang, setSelectedLang] = useState(() => {
+    if (typeof window === 'undefined') return 'en';
+    const saved = window.localStorage.getItem('cofarmz_language');
+    const cookieLanguage = document.cookie.match(/googtrans=\/en\/([a-z]+)/)?.[1];
+    return saved || cookieLanguage || 'en';
+  });
   const [showNotifPanel, setShowNotifPanel] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -70,9 +75,29 @@ const [showAllNotifications, setShowAllNotifications] = useState(false);
 const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
-    const match = document.cookie.match(/googtrans=\/en\/([a-z]+)/);
-    if (match) setSelectedLang(match[1]);
-  }, []);
+    if (!user?.id) return;
+    let active = true;
+    authenticatedFetch('/api/users/language')
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (!active || !data?.language) return;
+        const language = String(data.language);
+        setSelectedLang(language);
+        window.localStorage.setItem('cofarmz_language', language);
+        const cookieLanguage = document.cookie.match(/googtrans=\/en\/([a-z]+)/)?.[1];
+        if (language !== cookieLanguage) {
+          if (language === 'en') {
+            document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+            document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; domain=.${window.location.hostname}`;
+          } else {
+            document.cookie = `googtrans=/en/${language}; path=/; max-age=31536000; SameSite=Lax`;
+          }
+          window.location.reload();
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [user?.id]);
 
   useEffect(() => {
   if (!user?.id) return;
@@ -85,12 +110,12 @@ const [pendingCount, setPendingCount] = useState(0);
 
   // ---------------------------------------------------------------------------
   // Fetch notifications
-  //   • seenAt is READ from localStorage (getItem), never assigned from setItem.
+  //   â€¢ seenAt is READ from localStorage (getItem), never assigned from setItem.
   //     Previously `localStorage.setItem(...)` was mistakenly assigned to seenAt,
   //     returning undefined and breaking the fetch URL with `since=undefined`.
-  //     This was the root cause of the + button disappearing on mobile — the
+  //     This was the root cause of the + button disappearing on mobile â€” the
   //     malformed URL caused an error that silently crashed the render branch.
-  //   • unreadCount is computed locally against NOTIF_READ_KEY so the badge
+  //   â€¢ unreadCount is computed locally against NOTIF_READ_KEY so the badge
   //     survives 30-second polls without flickering or resetting.
   // ---------------------------------------------------------------------------
   const fetchNotifications = useCallback(async () => {
@@ -98,7 +123,7 @@ const [pendingCount, setPendingCount] = useState(0);
 
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-    // ✅ FIX: getItem (read), not setItem (write) — setItem returns undefined
+    // âœ… FIX: getItem (read), not setItem (write) â€” setItem returns undefined
     const seenAt = localStorage.getItem(NOTIF_SEEN_KEY) || oneDayAgo;
 
     try {
@@ -125,7 +150,7 @@ const [pendingCount, setPendingCount] = useState(0);
         localStorage.setItem(NOTIF_SEEN_KEY, latestTime);
       }
     } catch {
-      // silent — never let notification errors affect the rest of the nav
+      // silent â€” never let notification errors affect the rest of the nav
     }
   }, [user?.id]);
 
@@ -153,7 +178,7 @@ const handleOpenNotifPanel = () => {
   setShowNotifPanel(opening);
 
   if (!opening) {
-    setShowAllNotifications(false); // ✅ reset when closing
+    setShowAllNotifications(false); // âœ… reset when closing
   }
 
   if (opening) {
@@ -177,7 +202,7 @@ const handleOpenNotifPanel = () => {
 
   return (
     <>
-      {/* ── TOP NAV ── */}
+      {/* â”€â”€ TOP NAV â”€â”€ */}
       <nav
         className="fixed top-0 left-0 right-0 z-[45] bg-white shadow-sm border-b border-gray-100"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
@@ -202,7 +227,7 @@ const handleOpenNotifPanel = () => {
             <span className={`hidden text-[16px] font-black text-gray-900 tracking-tight ${isAuthenticated ? 'min-[400px]:block' : 'min-[480px]:block'}`}>CoFarmz</span>
           </Link>
 
-          {/* Nav Links — desktop only, centered */}
+          {/* Nav Links â€” desktop only, centered */}
           <div className="hidden lg:flex items-center gap-0.5 xl:gap-1 flex-1 justify-center min-w-0">
             {navLinks.map((link) => (
               <Link
@@ -223,7 +248,7 @@ const handleOpenNotifPanel = () => {
             ))}
           </div>
 
-          {/* Right side — language + actions */}
+          {/* Right side â€” language + actions */}
           <div className="flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-2.5 min-w-0 flex-shrink ml-auto">
 
             <GooglePlayBadge compact className="hidden xl:inline-flex" />
@@ -232,15 +257,23 @@ const handleOpenNotifPanel = () => {
             <div className="flex items-center min-w-0">
               <select
                 value={selectedLang}
-                onChange={(e) => {
+                onChange={async (e) => {
                   const lang = e.target.value;
                   if (!lang) return;
                   setSelectedLang(lang);
+                  window.localStorage.setItem('cofarmz_language', lang);
+                  await authenticatedFetch('/api/users/language', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ language: lang }),
+                  }).catch(() => null);
                   if (lang === 'en') {
                     document.cookie =
                       'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/';
+                    document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; domain=.${window.location.hostname}`;
                     window.location.reload();
                   } else {
+                    document.cookie = `googtrans=/en/${lang}; path=/; max-age=31536000; SameSite=Lax`;
                     if (typeof (window as any).triggerTranslate === 'function') {
                       (window as any).triggerTranslate(lang);
                     }
@@ -249,17 +282,17 @@ const handleOpenNotifPanel = () => {
                 aria-label="Choose language"
                 className="w-[42px] min-[390px]:w-[92px] sm:w-auto min-w-0 text-[12px] font-semibold text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-1 min-[390px]:px-2 py-1.5 cursor-pointer focus:outline-none focus:border-green-500 hover:border-gray-300 transition"
               >
-                <option value="en">🌐 English</option>
-                <option value="hi">हिंदी</option>
-                <option value="te">తెలుగు</option>
-                <option value="ta">தமிழ்</option>
-                <option value="kn">ಕನ್ನಡ</option>
-                <option value="mr">मराठी</option>
-                <option value="gu">ગુજરાતી</option>
-                <option value="pa">ਪੰਜਾਬੀ</option>
-                <option value="bn">বাংলা</option>
-                <option value="ml">മലയാളം</option>
-                <option value="ur">اردو</option>
+                <option value="en">English</option>
+                <option value="hi">Hindi</option>
+                <option value="te">Telugu</option>
+                <option value="ta">Tamil</option>
+                <option value="kn">Kannada</option>
+                <option value="mr">Marathi</option>
+                <option value="gu">Gujarati</option>
+                <option value="pa">Punjabi</option>
+                <option value="bn">Bengali</option>
+                <option value="ml">Malayalam</option>
+                <option value="ur">Urdu</option>
               </select>
             </div>
 
@@ -362,16 +395,16 @@ const handleOpenNotifPanel = () => {
                   notif.type === 'booking_update' ? 'bg-orange-50 text-orange-600' :
                   'bg-gray-50 text-gray-500'
                 }`}>
-                  {notif.type === 'message' ? '💬 Message' :
-                   notif.type === 'booking_new' ? '📅 New Booking' :
-                   notif.type === 'booking_update' ? '🔄 Booking Update' :
-                   notif.type === 'equipment' ? '🚜 Equipment' : '🔔 Notification'}
+                  {notif.type === 'message' ? 'ðŸ’¬ Message' :
+                   notif.type === 'booking_new' ? 'ðŸ“… New Booking' :
+                   notif.type === 'booking_update' ? 'ðŸ”„ Booking Update' :
+                   notif.type === 'equipment' ? 'ðŸšœ Equipment' : 'ðŸ”” Notification'}
                 </span>
               </div>
             </button>
           ))}
 
-          {/* Expand/Collapse toggle — only show if more than 4 */}
+          {/* Expand/Collapse toggle â€” only show if more than 4 */}
           {notifications.length > 4 && (
             <button
               onClick={() => setShowAllNotifications((v) => !v)}
@@ -394,7 +427,7 @@ const handleOpenNotifPanel = () => {
       )}
     </div>
 
-    {/* Footer — go to chat for messages specifically */}
+    {/* Footer â€” go to chat for messages specifically */}
     {notifications.some(n => n.type === 'message') && (
       <div className="border-t border-gray-100 px-4 py-2.5 flex-shrink-0 bg-white">
         <button
@@ -438,3 +471,4 @@ const handleOpenNotifPanel = () => {
     </>
   );
 }
+

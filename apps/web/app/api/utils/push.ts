@@ -1,5 +1,6 @@
 import { GoogleAuth } from "google-auth-library";
 import sql from "@/app/api/utils/sql";
+import { localizePushPayload } from '@/lib/push-localization';
 
 type PushPayload = {
   title: string;
@@ -19,6 +20,14 @@ export type PushDeliveryResult = {
 const FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
 
 let cachedAccessToken: { token: string; expiresAt: number } | null = null;
+let languageColumnReady: Promise<unknown> | null = null;
+
+async function ensurePreferredLanguageColumn() {
+  if (!languageColumnReady) {
+    languageColumnReady = sql`ALTER TABLE "user" ADD COLUMN IF NOT EXISTS preferred_language VARCHAR(8) NOT NULL DEFAULT 'en'`;
+  }
+  await languageColumnReady;
+}
 
 export async function ensurePushTokenTable() {
   await sql`
@@ -172,18 +181,21 @@ export async function sendPushToUser(userId: string, payload: PushPayload) {
 
   try {
     await ensurePushTokenTable();
+    await ensurePreferredLanguageColumn();
     const rows = await sql`
-      SELECT token
-      FROM push_tokens
-      WHERE user_id = ${userId}
-        AND enabled = true
-      ORDER BY last_seen_at DESC
+      SELECT p.token, COALESCE(u.preferred_language, 'en') AS preferred_language
+      FROM push_tokens p
+      LEFT JOIN "user" u ON u.id = p.user_id
+      WHERE p.user_id = ${userId}
+        AND p.enabled = true
+      ORDER BY p.last_seen_at DESC
       LIMIT 5
     `;
 
     const results = await Promise.all(
       rows.map(async (row: any) => {
-        const result = await sendToToken(row.token, payload);
+        const localizedPayload = localizePushPayload(payload, String(row.preferred_language || 'en'));
+        const result = await sendToToken(row.token, localizedPayload);
         if (result.unregistered) {
           await sql`
             UPDATE push_tokens
@@ -221,16 +233,18 @@ export async function sendPushToFollowers(creatorId: string, payload: PushPayloa
 export async function sendPushToAllUsers(payload: PushPayload) {
   try {
     await ensurePushTokenTable();
+    await ensurePreferredLanguageColumn();
     const rows = await sql`
-      SELECT DISTINCT ON (token) token
-      FROM push_tokens
-      WHERE enabled = true
-      ORDER BY token, last_seen_at DESC
+      SELECT DISTINCT ON (p.token) p.token, COALESCE(u.preferred_language, 'en') AS preferred_language
+      FROM push_tokens p
+      LEFT JOIN "user" u ON u.id = p.user_id
+      WHERE p.enabled = true
+      ORDER BY p.token, p.last_seen_at DESC
       LIMIT 500
     `;
 
     const results = await Promise.allSettled(
-      rows.map((row: any) => sendToToken(row.token, payload))
+      rows.map((row: any) => sendToToken(row.token, localizePushPayload(payload, String(row.preferred_language || 'en'))))
     );
     const succeeded = results.filter(
       (result) => result.status === "fulfilled" && result.value.ok

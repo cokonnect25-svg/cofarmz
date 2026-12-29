@@ -4,6 +4,11 @@ import { useEffect } from 'react';
 
 export default function GoogleTranslate() {
   useEffect(() => {
+    const savedLanguage = window.localStorage.getItem('cofarmz_language');
+    const cookieLanguage = document.cookie.match(/googtrans=\/en\/([a-z]+)/)?.[1];
+    if (savedLanguage && savedLanguage !== 'en' && savedLanguage !== cookieLanguage) {
+      document.cookie = `googtrans=/en/${savedLanguage}; path=/; max-age=31536000; SameSite=Lax`;
+    }
     if (!navigator.onLine) return;
 
     (window as any).googleTranslateElementInit = () => {
