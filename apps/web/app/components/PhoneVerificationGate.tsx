@@ -73,6 +73,20 @@ export default function PhoneVerificationGate({ user, pathname }: { user: any; p
   const [confirmation, setConfirmation] = useState<ConfirmationResult | null>(null);
   const [nativeVerificationId, setNativeVerificationId] = useState<string | null>(null);
   const verifierRef = useRef<RecaptchaVerifierType | null>(null);
+  const knownProfileRef = useRef<Profile | null>(null);
+
+  async function applyPendingWhatsAppOptIn() {
+    if (localStorage.getItem("cofarmz_pending_whatsapp_opt_in") !== "1") return;
+    try {
+      const response = await fpoFetch("/api/whatsapp/preferences", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ opted_in: true, consent: true }),
+      });
+      if (response.ok) localStorage.removeItem("cofarmz_pending_whatsapp_opt_in");
+    } catch {}
+  }
 
   const hiddenByRoute = useMemo(
     () => HIDDEN_PATHS.some((path) => pathname?.startsWith(path)),
@@ -81,22 +95,28 @@ export default function PhoneVerificationGate({ user, pathname }: { user: any; p
 
   useEffect(() => {
     if (!user?.id || hiddenByRoute) {
-      setProfile(null);
+      if (!user?.id) {
+        knownProfileRef.current = null;
+        setProfile(null);
+      }
       return;
     }
 
     let cancelled = false;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 10000);
-    setLoading(true);
+    if (knownProfileRef.current?.id !== user.id) setLoading(true);
     setCheckFailed(false);
-    setProfile(null);
-    setConfirmation(null);
-    setNativeVerificationId(null);
-    setCode("");
-    setMessage("");
-    verifierRef.current?.clear();
-    verifierRef.current = null;
+    // Keep the last known state while refreshing so route/focus checks do not
+    // reopen the blocking verification dialog for an already verified user.
+    if (knownProfileRef.current?.id !== user.id) {
+      setConfirmation(null);
+      setNativeVerificationId(null);
+      setCode("");
+      setMessage("");
+      verifierRef.current?.clear();
+      verifierRef.current = null;
+    }
 
     fpoFetch(`/api/users/verify-phone?userId=${encodeURIComponent(user.id)}`, {
       cache: "no-store",
@@ -111,7 +131,9 @@ export default function PhoneVerificationGate({ user, pathname }: { user: any; p
       })
       .then((data) => {
         if (cancelled || !data) return;
+        knownProfileRef.current = data;
         setProfile(data);
+        if (data.phone_verified === true) void applyPendingWhatsAppOptIn();
         const locationCountryCode = getCountryCodeFromLocation(data.location);
         const nextCountryCode = getCountryCodeFromPhone(data.phone, locationCountryCode);
         setCountryCode(nextCountryCode);
@@ -207,6 +229,8 @@ export default function PhoneVerificationGate({ user, pathname }: { user: any; p
     }
 
     setProfile((prev) => prev ? { ...prev, phone: data.phone, phone_verified: true } : prev);
+    knownProfileRef.current = { ...knownProfileRef.current, id: user.id, phone: data.phone, phone_verified: true };
+    await applyPendingWhatsAppOptIn();
 
     if (Capacitor.isNativePlatform()) {
       try {

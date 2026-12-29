@@ -26,6 +26,7 @@ export default function SignupPage() {
   const [userType, setUserType] = useState<'farmer' | 'buyer' | 'supplier' | 'fpo'>('farmer');
   const [supplierTypes, setSupplierTypes] = useState<Array<'commodities' | 'equipment'>>(['commodities']);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -59,6 +60,8 @@ export default function SignupPage() {
     setIsLoading(true);
     try {
       await signUp(email, password, name, userType, supplierTypes, {state,district,taluk_id:taluk || null});
+      if (whatsappOptIn) localStorage.setItem('cofarmz_pending_whatsapp_opt_in', '1');
+      else localStorage.removeItem('cofarmz_pending_whatsapp_opt_in');
       const referralCode = localStorage.getItem('cofarmz_referral_code');
       if (referralCode) {
         const referralResponse = await fpoFetch('/api/referrals', {
@@ -90,6 +93,8 @@ export default function SignupPage() {
     setError('');
     setIsLoading(true);
     try {
+      if (whatsappOptIn) localStorage.setItem('cofarmz_pending_whatsapp_opt_in', '1');
+      else localStorage.removeItem('cofarmz_pending_whatsapp_opt_in');
       const backendUrl = (process.env.NEXT_PUBLIC_BACKEND_URL || 'https://cofarmz-backend-866114557322.asia-south1.run.app').replace(/\/$/, '');
       if (Capacitor.isNativePlatform()) {
         const callbackURL = 'com.cofarmz.com://auth-callback';
@@ -374,6 +379,20 @@ export default function SignupPage() {
                 <a href="/terms" target="_blank" className="text-green-700 font-semibold hover:underline">Terms & Conditions</a>
                 {' '}and{' '}
                 <a href="/privacy" target="_blank" className="text-green-700 font-semibold hover:underline">Privacy Policy</a>
+              </label>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                id="whatsapp-opt-in"
+                checked={whatsappOptIn}
+                onChange={(event) => setWhatsappOptIn(event.target.checked)}
+                disabled={isLoading}
+                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500"
+              />
+              <label htmlFor="whatsapp-opt-in" className="cursor-pointer text-sm leading-relaxed text-gray-600">
+                Send me CoFarmz account, booking, chat, and community updates on WhatsApp after I verify my mobile number. I can opt out any time.
               </label>
             </div>
 

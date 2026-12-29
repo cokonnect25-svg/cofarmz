@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { fpoFetch } from '@/lib/fpo-fetch';
@@ -47,7 +47,6 @@ export default function FpoGroupChat({ fpoId, userId, replyTo, onClearReply, adm
 
   useEffect(() => {
     if (activeReply) {
-      composer.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       composer.current?.focus({ preventScroll: true });
     }
   }, [activeReply]);
@@ -135,8 +134,8 @@ export default function FpoGroupChat({ fpoId, userId, replyTo, onClearReply, adm
     ...announcements.map(announcement => ({ ...announcement, kind: 'announcement' as const, sender_id: '', sender_name: 'FPO announcement', sender_role: '' })),
   ].sort((first, second) => new Date(first.created_at).getTime() - new Date(second.created_at).getTime() || first.id.localeCompare(second.id));
 
-  return <section className={`flex min-h-0 flex-1 flex-col ${adminMode ? 'h-[65dvh]' : ''}`}>
-    <div ref={timeline} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-label="Group messages">
+  return <section className={`flex min-h-0 flex-1 flex-col overflow-hidden ${adminMode ? 'h-[65dvh]' : ''}`}>
+    <div ref={timeline} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4" role="log" aria-label="Group messages">
       {error && <p role="alert" className="text-sm text-red-700">{error}<button className="ml-2 underline" onClick={() => setVersion(value => value + 1)}>Retry</button></p>}
       {busy && <p role="status" className="text-center text-xs text-gray-500">Updating...</p>}
       {next !== null && <button disabled={busy} onClick={() => setOffset(next)} className="mx-auto block rounded-full bg-white px-4 py-2 text-xs text-brand-700">Load older messages</button>}
@@ -151,16 +150,18 @@ export default function FpoGroupChat({ fpoId, userId, replyTo, onClearReply, adm
       </article>)}
       {!busy && !error && !items.length && <p className="text-sm text-gray-500">Start a conversation with your fellow farmers.</p>}
     </div>
-    {!readOnly ? <form className="shrink-0 space-y-2 border-t border-gray-200 bg-[#f0f2f5] p-3" onSubmit={sendText}>
+    {!readOnly ? <form className="shrink-0 space-y-2 border-t border-gray-200 bg-[#f0f2f5] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pb-3" onSubmit={sendText}>
       {activeReply && <div className="rounded-xl border-l-4 border-brand-600 bg-white p-3"><p className="text-xs font-bold text-brand-700">Replying to announcement</p><p className="break-words text-sm">{activeReply.title}</p><button type="button" disabled={sending || uploading} onClick={() => { setAnnouncementReply(null); onClearReply?.(); }} className="mt-1 text-xs font-bold text-gray-500">Send a normal message instead</button><p className="mt-1 text-xs text-gray-500">Your reply will be shared with this FPO farmer group.</p></div>}
       <input ref={imageInput} type="file" accept="image/*" className="hidden" onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void sendMedia(file, 'image'); }}/>
       <input ref={videoInput} type="file" accept="video/*" className="hidden" onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void sendMedia(file, 'video'); }}/>
       <div className="flex items-end gap-2">
         <div className="flex shrink-0 gap-1"><button type="button" disabled={sending || uploading} onClick={() => imageInput.current?.click()} aria-label="Attach photo" className="grid size-10 place-items-center rounded-xl bg-white text-brand-700 disabled:opacity-50"><ImagePlus size={19}/></button><button type="button" disabled={sending || uploading} onClick={() => videoInput.current?.click()} aria-label="Attach video" className="grid size-10 place-items-center rounded-xl bg-white text-brand-700 disabled:opacity-50"><Video size={19}/></button></div>
-        <label className="min-w-0 flex-1 text-sm font-medium"><span className="sr-only">Message</span><textarea ref={composer} placeholder="Message" rows={1} maxLength={5000 - replyPrefix.length} disabled={sending || uploading} value={body} onChange={event => setBody(event.target.value)} className="block max-h-28 w-full resize-y rounded-xl border p-3"/></label>
-        <button type="submit" disabled={sending || uploading || !body.trim()} className="rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{uploading ? 'Uploading…' : sending ? 'Sending…' : 'Send'}</button>
+        <label className="min-w-0 flex-1 text-sm font-medium"><span className="sr-only">Message</span><textarea ref={composer} placeholder="Message" rows={1} maxLength={5000 - replyPrefix.length} disabled={sending || uploading} value={body} onChange={event => setBody(event.target.value)} className="block max-h-28 w-full resize-none overflow-y-auto rounded-xl border p-3"/></label>
+        <button type="submit" disabled={sending || uploading || !body.trim()} className="rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{uploading ? 'Uploadingâ€¦' : sending ? 'Sendingâ€¦' : 'Send'}</button>
       </div>
       {sendError && <p role="alert" className="text-sm text-red-700">{sendError}</p>}
     </form> : <p className="p-3 text-sm text-gray-500">Inactive FPO: history is available; sending is disabled.</p>}
   </section>;
 }
+
+
