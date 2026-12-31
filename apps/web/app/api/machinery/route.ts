@@ -24,12 +24,14 @@ export async function GET(request: Request) {
           COALESCE(m.longitude, u.longitude) as effective_longitude,
           COALESCE(m.location, u.location, '') as effective_location,
           COALESCE(m.contact_phone, u.phone) as owner_phone,
-          COALESCE(u.calling_enabled, true) as owner_calling_enabled
+          COALESCE(u.calling_enabled, true) as owner_calling_enabled,
+          d.state as owner_state, d.district as owner_district, u.taluk_id as owner_taluk_id
         FROM machinery m
         LEFT JOIN reviews r ON r.machinery_id = m.id
         LEFT JOIN "user" u ON m.owner_id = u.id
+        LEFT JOIN fpo_districts d ON d.id = u.district_id
         WHERE m.owner_id = ${owner_id}
-        GROUP BY m.id, u.latitude, u.longitude, u.location, u.phone, u.calling_enabled
+        GROUP BY m.id, u.latitude, u.longitude, u.location, u.phone, u.calling_enabled, d.state, d.district, u.taluk_id
         ORDER BY m.created_at DESC
       `;
     } else {
@@ -42,11 +44,13 @@ export async function GET(request: Request) {
           COALESCE(m.longitude, u.longitude) as effective_longitude,
           COALESCE(m.location, u.location, '') as effective_location,
           COALESCE(m.contact_phone, u.phone) as owner_phone,
-          COALESCE(u.calling_enabled, true) as owner_calling_enabled
+          COALESCE(u.calling_enabled, true) as owner_calling_enabled,
+          d.state as owner_state, d.district as owner_district, u.taluk_id as owner_taluk_id
         FROM machinery m
         LEFT JOIN reviews r ON r.machinery_id = m.id
         LEFT JOIN "user" u ON m.owner_id = u.id
-        GROUP BY m.id, u.latitude, u.longitude, u.location, u.phone, u.calling_enabled
+        LEFT JOIN fpo_districts d ON d.id = u.district_id
+        GROUP BY m.id, u.latitude, u.longitude, u.location, u.phone, u.calling_enabled, d.state, d.district, u.taluk_id
         ORDER BY m.created_at DESC
       `;
     }

@@ -22,6 +22,9 @@ type MachineryFilters = {
   startDate: string;
   endDate: string;
   equipmentTypes: string[];
+  state: string;
+  district: string;
+  talukId: string;
 };
 
 export default function MachineryListPage() {
@@ -36,14 +39,17 @@ export default function MachineryListPage() {
     distance: 5000,
     startDate: '',
     endDate: '',
-    equipmentTypes: [] as string[]
+    equipmentTypes: [] as string[],
+    state: '',
+    district: '',
+    talukId: '',
   };
 
   // Check sessionStorage for saved state on initial load
   const getSavedFilters = () => {
     if (typeof window === 'undefined') return DEFAULT_FILTERS;
     const saved = sessionStorage.getItem(FILTERS_KEY);
-    return saved ? JSON.parse(saved) : DEFAULT_FILTERS;
+    return saved ? { ...DEFAULT_FILTERS, ...JSON.parse(saved) } : DEFAULT_FILTERS;
   };
 
   const getSavedSearch = () => {
@@ -61,6 +67,8 @@ export default function MachineryListPage() {
   const [sortBy, setSortBy] = useState(getSavedSort);
   
   const [machineryData, setMachineryData] = useState<any[]>([]);
+  const [locations, setLocations] = useState<Array<{state:string; district:string}>>([]);
+  const [taluks, setTaluks] = useState<Array<{id:number; name:string}>>([]);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [profileLocation, setProfileLocation] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -105,7 +113,13 @@ export default function MachineryListPage() {
 
   useEffect(() => {
     setMounted(true);
+    fetch(getApiUrl('/api/fpo-locations')).then(r => r.json()).then(data => setLocations(Array.isArray(data) ? data : [])).catch(() => setLocations([]));
   }, []);
+
+  useEffect(() => {
+    if (!filters.state || !filters.district) { setTaluks([]); return; }
+    fetch(getApiUrl(`/api/fpo-taluks?state=${encodeURIComponent(filters.state)}&district=${encodeURIComponent(filters.district)}`)).then(r => r.json()).then(data => setTaluks(Array.isArray(data) ? data : [])).catch(() => setTaluks([]));
+  }, [filters.state, filters.district]);
 
   // Restore scroll position after data loads
   useEffect(() => {
@@ -273,6 +287,9 @@ export default function MachineryListPage() {
         });
       });
     }
+    if (filters.state) filtered = filtered.filter(machine => machine.state === filters.state);
+    if (filters.district) filtered = filtered.filter(machine => machine.district === filters.district);
+    if (filters.talukId) filtered = filtered.filter(machine => String(machine.taluk_id || '') === filters.talukId);
     
     if (sortBy === 'distance') {
       return filtered.sort((a, b) => (a.distance ?? 99999) - (b.distance ?? 99999));
@@ -342,6 +359,7 @@ export default function MachineryListPage() {
           is_unavailable: item.is_unavailable || false,
           image: (item.image_url && item.image_url.startsWith('http')) ? item.image_url : null,
           location: item.effective_location || item.location || null,
+          state: item.owner_state || '', district: item.owner_district || '', taluk_id: item.owner_taluk_id || '',
           power: item.power || null,
           fuel: item.fuel || null,
           year: item.year || null,
@@ -450,8 +468,11 @@ export default function MachineryListPage() {
     <section className="relative z-10 mb-5 px-6">
       <div role="region" aria-label="Fleet filters" tabIndex={0} className="-mx-6 overflow-x-auto overscroll-x-contain px-6 pb-2 hide-scrollbar">
         <div className="flex w-max items-end gap-2">
+          <label className="w-40 shrink-0 text-xs font-bold text-gray-700">State<select aria-label="Filter fleet by state" value={filters.state} onChange={event => setFilters({...filters, state:event.target.value, district:'', talukId:''})} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All states</option>{Array.from(new Set(locations.map(item => item.state))).sort().map(state => <option key={state}>{state}</option>)}</select></label>
+          <label className="w-40 shrink-0 text-xs font-bold text-gray-700">District<select aria-label="Filter fleet by district" disabled={!filters.state} value={filters.district} onChange={event => setFilters({...filters, district:event.target.value, talukId:''})} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All districts</option>{Array.from(new Set(locations.filter(item => item.state === filters.state).map(item => item.district))).sort().map(district => <option key={district}>{district}</option>)}</select></label>
+          <label className="w-44 shrink-0 text-xs font-bold text-gray-700">Mandal / Taluk<select aria-label="Filter fleet by mandal or taluk" disabled={!filters.district} value={filters.talukId} onChange={event => setFilters({...filters, talukId:event.target.value})} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All mandals / taluks</option>{taluks.map(taluk => <option key={taluk.id} value={taluk.id}>{taluk.name}</option>)}</select></label>
           <div className="flex shrink-0 gap-2 self-end">
-            <button onClick={handleResetFilters} className={`rounded-xl px-4 py-2.5 text-xs font-bold ${filters.equipmentTypes.length === 0 ? 'bg-brand-800 text-white' : 'bg-white text-gray-700 shadow-soft'}`}>All equipment</button>
+            <button onClick={handleResetFilters} className={`rounded-xl px-4 py-2.5 text-xs font-bold ${filters.equipmentTypes.length === 0 && !filters.state && !filters.district && !filters.talukId ? 'bg-brand-800 text-white' : 'bg-white text-gray-700 shadow-soft'}`}>All equipment</button>
             {equipmentOptions.map(option => <button key={option.id} onClick={() => toggleEquipmentType(option.id)} aria-pressed={filters.equipmentTypes.includes(option.id)} className={`rounded-xl px-4 py-2.5 text-xs font-bold whitespace-nowrap ${filters.equipmentTypes.includes(option.id) ? 'bg-brand-800 text-white' : 'bg-white text-gray-700 shadow-soft'}`}>{option.label}</button>)}
           </div>
           <label className="w-44 shrink-0 text-xs font-bold text-gray-700">Daily rate: ₹{filters.priceMin} – ₹{filters.priceMax.toLocaleString()}<input aria-label="Maximum daily rate" type="range" min="0" max="500000" step="500" value={filters.priceMax} onChange={event => setFilters({...filters, priceMax: Number(event.target.value)})} className="mt-2 block w-full accent-brand-700" /></label>
@@ -543,6 +564,9 @@ export default function MachineryListPage() {
       filters.priceMin !== DEFAULT_FILTERS.priceMin ||
       filters.priceMax !== DEFAULT_FILTERS.priceMax ||
       filters.distance !== DEFAULT_FILTERS.distance ||
+      filters.state !== DEFAULT_FILTERS.state ||
+      filters.district !== DEFAULT_FILTERS.district ||
+      filters.talukId !== DEFAULT_FILTERS.talukId ||
       filters.startDate ||
       filters.endDate) && (
       <button

@@ -27,6 +27,9 @@ export async function GET(request: Request) {
   const category = params.get('category')?.trim() || '';
   const minPrice = params.get('minPrice') || '';
   const maxPrice = params.get('maxPrice') || '';
+  const state = params.get('state') || '';
+  const district = params.get('district') || '';
+  const talukId = params.get('talukId') || '';
   const sort = params.get('sort') || 'newest';
   const latitude = Number(params.get('latitude'));
   const longitude = Number(params.get('longitude'));
@@ -62,6 +65,7 @@ export async function GET(request: Request) {
                  u.latitude AS seller_latitude, u.longitude AS seller_longitude
           FROM farmer_products p
           LEFT JOIN "user" u ON u.id = p.user_id
+          LEFT JOIN fpo_districts d ON d.id = u.district_id
           WHERE (${search} = ''
              OR p.name ILIKE ${`%${search}%`}
              OR COALESCE(p.category, '') ILIKE ${`%${search}%`}
@@ -71,6 +75,9 @@ export async function GET(request: Request) {
             AND (${category} = '' OR LOWER(TRIM(COALESCE(p.category, ''))) = LOWER(TRIM(${category})))
             AND (${minPrice} = '' OR p.price >= NULLIF(${minPrice}, '')::numeric)
             AND (${maxPrice} = '' OR p.price <= NULLIF(${maxPrice}, '')::numeric)
+            AND (${state} = '' OR d.state = ${state})
+            AND (${district} = '' OR d.district = ${district})
+            AND (${talukId} = '' OR u.taluk_id::text = ${talukId})
           ORDER BY CASE WHEN ${sort} = 'nearest' AND ${hasViewerLocation} THEN
                      CASE WHEN u.latitude IS NOT NULL AND u.longitude IS NOT NULL THEN 0 ELSE 1 END END ASC,
                    CASE WHEN ${sort} = 'nearest' AND ${hasViewerLocation} AND u.latitude IS NOT NULL AND u.longitude IS NOT NULL

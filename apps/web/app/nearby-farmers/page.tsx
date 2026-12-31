@@ -215,7 +215,6 @@ const [supplierType, setSupplierType] = useState<'commodities' | 'equipment'>(
   const [sortBy, setSortBy]           = useState('nearby');
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [cropFilterSearch, setCropFilterSearch] = useState('');
-  const [equipmentFilterSearch, setEquipmentFilterSearch] = useState('');
 
 const defaultFilters: NearbyFilters = {
   distance:        50,
@@ -304,17 +303,7 @@ const onlineStatuses = useOnlineStatuses(farmerIds);
       });
   }, [availableCrops, cropFilterSearch, filters.crops]);
 
-  const equipmentPickerOptions = useMemo<string[]>(() => {
-    const query = equipmentFilterSearch.trim().toLowerCase();
-    return Array.from(new Set([...filters.equipment, ...EQUIPMENT_OPTIONS]))
-      .filter(equip => !query || equip.toLowerCase().includes(query))
-      .sort((a, b) => {
-        const aSelected = filters.equipment.includes(a);
-        const bSelected = filters.equipment.includes(b);
-        if (aSelected !== bSelected) return aSelected ? -1 : 1;
-        return a.localeCompare(b);
-      });
-  }, [equipmentFilterSearch, filters.equipment]);
+  const equipmentPickerOptions = useMemo<string[]>(() => Array.from(new Set([...filters.equipment, ...EQUIPMENT_OPTIONS])), [filters.equipment]);
 
   useEffect(() => {
   if (isRestoringRef.current) return; // don't reset while restoring
@@ -1086,17 +1075,6 @@ onClick={() => {
                   </div>
                 )}
 
-                <div className="relative mb-3">
-                  <i className="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
-                  <input
-                    type="text"
-                    value={equipmentFilterSearch}
-                    onChange={e => setEquipmentFilterSearch(e.target.value)}
-                    placeholder="Search equipment"
-                    className="w-full rounded-xl border border-gray-200 bg-white py-3 pl-10 pr-3 text-sm text-gray-900 outline-none focus:border-brand-600"
-                  />
-                </div>
-
                 {equipmentPickerOptions.length === 0 ? (
                   <p className="text-xs text-gray-400 italic">No equipment matches your search</p>
                 ) : (
@@ -1106,7 +1084,6 @@ onClick={() => {
                         key={equip}
                         onClick={() => {
                           toggleEquipmentFilter(equip);
-                          setEquipmentFilterSearch('');
                         }}
                         className={`px-3 py-2 rounded-lg text-xs font-medium transition-all ${filters.equipment.includes(equip) ? 'bg-brand-700 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
                       >
@@ -1212,7 +1189,7 @@ onClick={() => {
             <div className="w-64 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Crops<select aria-label="Choose crops" value="" onChange={event => event.target.value && toggleCropFilter(event.target.value, true)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Choose a crop...</option>{cropPickerOptions.filter(crop => !filters.crops.includes(crop)).map(crop => <option key={crop} value={crop}>{crop}</option>)}</select></label><div className="mt-2 flex flex-wrap gap-1">{filters.crops.map(crop => <button key={crop} type="button" onClick={() => toggleCropFilter(crop, true)} className="rounded-lg bg-brand-700 px-2 py-1 text-[11px] font-semibold text-white">{crop} ×</button>)}</div></div>
             {['farmers', 'buyers'].includes(searchType) && <div className="w-60 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Crop grade<select aria-label="Choose crop grades" value="" onChange={event => event.target.value && toggleGradeFilter(event.target.value, true)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Choose a grade...</option>{GRADE_OPTIONS.filter(grade => !filters.grades.includes(grade)).map(grade => <option key={grade} value={grade}>{grade}</option>)}</select></label><div className="mt-2 flex flex-wrap gap-1">{filters.grades.map(grade => <button key={grade} type="button" onClick={() => toggleGradeFilter(grade, true)} className="rounded-lg bg-indigo-600 px-2 py-1 text-[11px] font-semibold text-white">{grade} ×</button>)}</div></div>}
             {['farmers', 'buyers'].includes(searchType) && <div className="w-72 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Certification<select aria-label="Choose certifications" value="" onChange={event => event.target.value && toggleCertFilter(event.target.value, true)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Choose certification...</option>{CERTIFICATION_TYPES.filter(cert => !filters.certTypes.includes(cert.value)).map(cert => <option key={cert.value} value={cert.value}>{cert.label}</option>)}</select></label><div className="mt-2 flex flex-wrap gap-1">{filters.certTypes.map(cert => <button key={cert} type="button" onClick={() => toggleCertFilter(cert, true)} className="rounded-lg bg-green-600 px-2 py-1 text-[11px] font-semibold text-white">{CERTIFICATION_TYPES.find(item => item.value === cert)?.label || cert} ×</button>)}</div></div>}
-            <div className="w-64 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Fleet equipment<input aria-label="Search fleet equipment" type="search" value={equipmentFilterSearch} onChange={event => setEquipmentFilterSearch(event.target.value)} placeholder="Search equipment" className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-800"/><select aria-label="Choose fleet equipment" value="" onChange={event => event.target.value && toggleEquipmentFilter(event.target.value, true)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Choose equipment…</option>{equipmentPickerOptions.filter(equipment => !filters.equipment.includes(equipment)).map(equipment => <option key={equipment} value={equipment}>{equipment}</option>)}</select></label><div className="mt-2 flex flex-wrap gap-1">{filters.equipment.map(equipment => <button key={equipment} type="button" onClick={() => toggleEquipmentFilter(equipment, true)} className="rounded-lg bg-blue-600 px-2 py-1 text-[11px] font-semibold text-white">{equipment} ×</button>)}</div></div>
+            <div className="w-64 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm"><label className="block text-xs font-bold text-gray-700">Fleet equipment<select aria-label="Choose fleet equipment" value="" onChange={event => event.target.value && toggleEquipmentFilter(event.target.value, true)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Choose equipment…</option>{equipmentPickerOptions.filter(equipment => !filters.equipment.includes(equipment)).map(equipment => <option key={equipment} value={equipment}>{equipment}</option>)}</select></label><div className="mt-2 flex flex-wrap gap-1">{filters.equipment.map(equipment => <button key={equipment} type="button" onClick={() => toggleEquipmentFilter(equipment, true)} className="rounded-lg bg-blue-600 px-2 py-1 text-[11px] font-semibold text-white">{equipment} ×</button>)}</div></div>
           </div>
         </section>}
 
