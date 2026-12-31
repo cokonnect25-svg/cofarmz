@@ -24,6 +24,9 @@ export async function GET(request: Request) {
     const talukId = params.get('talukId') || '';
     const state = params.get('state') || '';
     const district = params.get('district') || '';
+    const aggregationStates = (params.get('aggregationStates') || '').split(',').map(value => value.trim()).filter(Boolean);
+    const aggregationDistrictIds = (params.get('aggregationDistrictIds') || '').split(',').map(value => value.trim()).filter(value => /^\d+$/.test(value));
+    const aggregationTalukIds = (params.get('aggregationTalukIds') || '').split(',').map(value => value.trim()).filter(value => /^\d+$/.test(value));
     const grade = params.get('grade') || '';
     const minQuantity = params.get('minQuantity') || '';
     const quantityUnit = params.get('quantityUnit') || '';
@@ -39,7 +42,7 @@ export async function GET(request: Request) {
     }
     const hasYieldDateFilter = Boolean(dateFrom && dateTo);
     const aggregation = hasYieldDateFilter ? await sql`
-      SELECT c.crop_name, COUNT(*)::int AS count,
+      SELECT d.id AS district_id, d.state, d.district, t.name AS taluk, c.crop_name, COUNT(*)::int AS count,
         COALESCE(SUM(CASE LOWER(TRIM(COALESCE(c.marketplace_unit, '')))
           WHEN 'kg' THEN c.marketplace_quantity
           WHEN 'tons' THEN c.marketplace_quantity * 1000
@@ -56,9 +59,9 @@ export async function GET(request: Request) {
         AND c.expected_yield_date IS NOT NULL
         AND (${dateFrom} = '' OR c.expected_yield_date >= NULLIF(${dateFrom}, '')::date)
         AND (${dateTo} = '' OR c.expected_yield_date <= NULLIF(${dateTo}, '')::date)
-        AND (${state} = '' OR d.state = ${state})
-        AND (${district} = '' OR d.district = ${district})
-        AND (${talukId} = '' OR u.taluk_id::text = ${talukId})
+        AND (cardinality(${aggregationStates}::text[]) = 0 OR d.state = ANY(${aggregationStates}::text[]))
+        AND (cardinality(${aggregationDistrictIds}::text[]) = 0 OR d.id::text = ANY(${aggregationDistrictIds}::text[]))
+        AND (cardinality(${aggregationTalukIds}::text[]) = 0 OR u.taluk_id::text = ANY(${aggregationTalukIds}::text[]))
         AND (${grade} = '' OR LOWER(TRIM(COALESCE(c.grade, ''))) = LOWER(TRIM(${grade})))
         AND (${minQuantity} = '' OR (${quantityUnit} <> '' AND c.marketplace_quantity >= NULLIF(${minQuantity}, '')::numeric))
         AND (${quantityUnit} = '' OR LOWER(COALESCE(c.marketplace_unit, '')) = LOWER(${quantityUnit}))
@@ -68,8 +71,8 @@ export async function GET(request: Request) {
           OR COALESCE(u.location, '') ILIKE ${`%${search}%`}
           OR COALESCE(d.district, '') ILIKE ${`%${search}%`}
           OR COALESCE(t.name, '') ILIKE ${`%${search}%`})
-      GROUP BY c.crop_name
-      ORDER BY COUNT(*) DESC, c.crop_name
+      GROUP BY d.id, d.state, d.district, t.name, c.crop_name
+      ORDER BY d.state NULLS LAST, d.district NULLS LAST, t.name NULLS LAST, COUNT(*) DESC, c.crop_name
     ` : [];
     const crops = await sql`
       SELECT c.id, c.user_id, c.crop_name, c.image_url, c.grade,

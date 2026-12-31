@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { MapPin, Package, Search, Store, X, User, Sprout, BadgeCheck } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronDown, MapPin, Package, Search, Store, X, User, Sprout, BadgeCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getApiUrl } from '@/lib/api';
 import UserAvatar from '@/app/components/UserAvatar';
@@ -44,7 +44,9 @@ type CropListing = {
   district: string | null;
   taluk: string | null;
 };
-type CropAggregate = { crop_name: string; count: number; total_weight_kg: number | string; total_bags: number | string };
+type CropAggregate = { state: string | null; district: string | null; district_id?: number | string | null; taluk: string | null; crop_name: string; count: number; total_weight_kg: number | string; total_bags: number | string };
+type FpoLocation = { id: number; state: string; district: string };
+type AggregationTaluk = { id: number; name: string; districtId: number };
 
 const formatAggregateWeight = (weightKg: number | string) => {
   const kg = Number(weightKg);
@@ -77,6 +79,11 @@ export default function ProductsPage() {
   const [cropListings, setCropListings] = useState<CropListing[]>([]);
   const [cropAggregation, setCropAggregation] = useState<CropAggregate[]>([]);
   const [showCropAggregation, setShowCropAggregation] = useState(false);
+  const [aggregationStates, setAggregationStates] = useState<string[]>([]);
+  const [aggregationDistrictIds, setAggregationDistrictIds] = useState<string[]>([]);
+  const [aggregationTalukIds, setAggregationTalukIds] = useState<string[]>([]);
+  const [aggregationTaluks, setAggregationTaluks] = useState<AggregationTaluk[]>([]);
+  const [expandedAggregation, setExpandedAggregation] = useState<Record<string, boolean>>({});
   const [activeTab, setActiveTab] = useState<'products' | 'crops'>('products');
   const [cropSort, setCropSort] = useState('newest');
   const [search, setSearch] = useState('');
@@ -93,7 +100,7 @@ export default function ProductsPage() {
   const [minimumQuantity, setMinimumQuantity] = useState('');
   const [quantityUnit, setQuantityUnit] = useState('');
   const [talukId, setTalukId] = useState('');
-  const [locations, setLocations] = useState<Array<{state:string; district:string}>>([]);
+  const [locations, setLocations] = useState<FpoLocation[]>([]);
   const [selectedState, setSelectedState] = useState('');
   const [selectedDistrict, setSelectedDistrict] = useState('');
   const [taluks, setTaluks] = useState<Array<{id:number; name:string}>>([]);
@@ -103,6 +110,38 @@ export default function ProductsPage() {
   const [cropError, setCropError] = useState('');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedCrop, setSelectedCrop] = useState<CropListing | null>(null);
+
+  const aggregationDistrictOptions = useMemo(() => locations.filter(location => aggregationStates.length === 0 || aggregationStates.includes(location.state)), [locations, aggregationStates]);
+  const aggregationTalukOptions = useMemo(() => aggregationTaluks.filter(taluk => aggregationDistrictIds.includes(String(taluk.districtId))), [aggregationTaluks, aggregationDistrictIds]);
+  const groupedCropAggregation = useMemo(() => {
+    const stateGroups = new Map<string, Map<string, { district: string; mandals: Map<string, CropAggregate[]> }>>();
+    for (const row of cropAggregation) {
+      const state = row.state || 'Location not set';
+      const district = row.district || 'District not set';
+      const taluk = row.taluk || 'Mandal / Taluk not set';
+      const districtKey = row.district_id == null ? district : String(row.district_id);
+      if (!stateGroups.has(state)) stateGroups.set(state, new Map());
+      const districts = stateGroups.get(state)!;
+      if (!districts.has(districtKey)) districts.set(districtKey, { district, mandals: new Map() });
+      const mandals = districts.get(districtKey)!.mandals;
+      if (!mandals.has(taluk)) mandals.set(taluk, []);
+      mandals.get(taluk)!.push(row);
+    }
+    return Array.from(stateGroups, ([state, districts]) => ({
+      state,
+      districts: Array.from(districts.values()).map(({ district, mandals }) => ({
+        district,
+        mandals: Array.from(mandals, ([taluk, crops]) => ({ taluk, crops })),
+      })),
+    }));
+  }, [cropAggregation]);
+
+  const toggleAggregationSelection = (values: string[], setValues: (next: string[]) => void, value: string) => {
+    setValues(values.includes(value) ? values.filter(item => item !== value) : [...values, value]);
+  };
+
+  const toggleAggregationNode = (key: string) => setExpandedAggregation(current => ({ ...current, [key]: !current[key] }));
+  const aggregationCount = (rows: CropAggregate[]) => rows.reduce((total, row) => total + Number(row.count || 0), 0);
 
   useEffect(() => {
     let active = true;
@@ -173,6 +212,9 @@ export default function ProductsPage() {
       if (term.trim()) params.set('search', term.trim());
       if (yieldFrom) params.set('dateFrom', yieldFrom);
       if (yieldTo) params.set('dateTo', yieldTo);
+      if (aggregationStates.length) params.set('aggregationStates', aggregationStates.join(','));
+      if (aggregationDistrictIds.length) params.set('aggregationDistrictIds', aggregationDistrictIds.join(','));
+      if (aggregationTalukIds.length) params.set('aggregationTalukIds', aggregationTalukIds.join(','));
       if (cropGrade) params.set('grade', cropGrade);
       if (minimumQuantity && quantityUnit) params.set('minQuantity', minimumQuantity);
       if (quantityUnit) params.set('quantityUnit', quantityUnit);
@@ -197,7 +239,7 @@ export default function ProductsPage() {
     } finally {
       setLoadingCrops(false);
     }
-  }, [yieldFrom, yieldTo, talukId, selectedState, selectedDistrict, cropGrade, minimumQuantity, quantityUnit, cropSort, viewerLocation]);
+  }, [yieldFrom, yieldTo, talukId, selectedState, selectedDistrict, cropGrade, minimumQuantity, quantityUnit, cropSort, viewerLocation, aggregationStates, aggregationDistrictIds, aggregationTalukIds]);
 
   useEffect(() => {
     fetch(getApiUrl('/api/farmer-products?categoriesOnly=1')).then(r => r.json()).then(data => setExistingCategories(Array.isArray(data) ? data : [])).catch(() => setExistingCategories([]));
@@ -216,6 +258,20 @@ export default function ProductsPage() {
   }, [selectedState, selectedDistrict]);
 
   useEffect(() => {
+    const selectedDistricts = locations.filter(location => aggregationDistrictIds.includes(String(location.id)));
+    if (!selectedDistricts.length) { setAggregationTaluks([]); setAggregationTalukIds(current => current.length ? [] : current); return; }
+    let active = true;
+    Promise.all(selectedDistricts.map(async location => {
+      const response = await fetch(getApiUrl(`/api/fpo-taluks?state=${encodeURIComponent(location.state)}&district=${encodeURIComponent(location.district)}`));
+      const data = response.ok ? await response.json() : [];
+      return Array.isArray(data) ? data.map((taluk: {id:number; name:string}) => ({ ...taluk, districtId: location.id })) : [];
+    })).then(groups => {
+      if (active) setAggregationTaluks(groups.flat());
+    }).catch(() => { if (active) setAggregationTaluks([]); });
+    return () => { active = false; };
+  }, [locations, aggregationDistrictIds]);
+
+  useEffect(() => {
     if (activeTab !== 'products') return;
     const timer = window.setTimeout(() => loadProducts(search), 300);
     return () => window.clearTimeout(timer);
@@ -225,7 +281,7 @@ export default function ProductsPage() {
     if (activeTab !== 'crops') return;
     const timer = window.setTimeout(() => loadCropListings(search), 300);
     return () => window.clearTimeout(timer);
-  }, [search, loadCropListings, activeTab, yieldFrom, yieldTo, talukId, selectedState, selectedDistrict]);
+  }, [search, loadCropListings, activeTab, yieldFrom, yieldTo, talukId, selectedState, selectedDistrict, aggregationStates, aggregationDistrictIds, aggregationTalukIds]);
 
   // Lock background scroll while the modal is open, and allow Escape to close it
   useEffect(() => {
@@ -256,16 +312,16 @@ export default function ProductsPage() {
             <input value={search} onChange={event => setSearch(event.target.value)} placeholder={activeTab === 'products' ? 'Search products, categories, sellers or locations…' : 'Search crops, farmers or locations…'} className="w-full rounded-2xl border-0 bg-white py-3.5 pl-12 pr-11 text-sm font-medium text-gray-900 shadow-lg outline-none ring-green-300 focus:ring-4" />
             {search && <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-gray-400 hover:bg-gray-100" aria-label="Clear search"><X className="h-4 w-4" /></button>}
           </label>
-          {activeTab === 'products' && <div className="mt-3 -mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0" role="region" aria-label="Product filters" tabIndex={0}>
-            <div className="flex w-max min-w-full gap-2">
+          {activeTab === 'products' && <div className="mt-3 -mx-4 overflow-x-auto overscroll-x-contain px-4 pb-3 sm:mx-0 sm:px-0 hide-scrollbar scroll-smooth snap-x snap-proximity" role="region" aria-label="Product filters and sort" tabIndex={0}>
+            <div className="flex w-max min-w-full gap-3 [&>*]:snap-start [&>label]:rounded-2xl [&>label]:border [&>label]:border-white/25 [&>label]:bg-white/10 [&>label]:p-3 [&>label]:shadow-sm [&>label]:backdrop-blur-sm">
               <label className="w-44 shrink-0 text-xs font-bold text-white">Category<select aria-label="Filter products by category" value={productCategory} onChange={event => setProductCategory(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All categories</option>{Array.from(new Set([...PRODUCT_CATEGORIES, ...existingCategories])).sort().map(category => <option key={category} value={category}>{category}</option>)}</select></label>
               <label className="w-36 shrink-0 text-xs font-bold text-white">Minimum price<input aria-label="Minimum price" type="number" min="0" step="0.01" value={minPrice} onChange={event => setMinPrice(event.target.value)} placeholder="Any" className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
               <label className="w-36 shrink-0 text-xs font-bold text-white">Maximum price<input aria-label="Maximum price" type="number" min={minPrice || '0'} step="0.01" value={maxPrice} onChange={event => setMaxPrice(event.target.value)} placeholder="Any" className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
               <label className="w-44 shrink-0 text-xs font-bold text-white">Sort products<select aria-label="Sort products" value={productSort} onChange={event => { void chooseProductSort(event.target.value); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="newest">Newest first</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="nearest">Nearest match</option></select></label>
             </div>
           </div>}
-          {activeTab === 'crops' && <div className="mt-3 -mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0" role="region" aria-label="Crop filters" tabIndex={0}>
-            <div className="flex w-max min-w-full gap-2">
+          {activeTab === 'crops' && <div className="mt-3 -mx-4 overflow-x-auto overscroll-x-contain px-4 pb-3 sm:mx-0 sm:px-0 hide-scrollbar scroll-smooth snap-x snap-proximity" role="region" aria-label="Crop filters and sort" tabIndex={0}>
+            <div className="flex w-max min-w-full gap-3 [&>*]:snap-start [&>label]:rounded-2xl [&>label]:border [&>label]:border-white/25 [&>label]:bg-white/10 [&>label]:p-3 [&>label]:shadow-sm [&>label]:backdrop-blur-sm">
               <label className="w-40 shrink-0 text-xs font-bold text-white">Sort crops<select aria-label="Sort crops" value={cropSort} onChange={event => { void chooseCropSort(event.target.value); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="newest">Newest first</option><option value="nearest">Nearest first</option></select></label>
               <label className="w-40 shrink-0 text-xs font-bold text-white">Yield date from<input aria-label="Yield date from" type="date" value={yieldFrom} onChange={event => setYieldFrom(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
               <label className="w-40 shrink-0 text-xs font-bold text-white">Yield date to<input aria-label="Yield date to" type="date" min={yieldFrom || undefined} value={yieldTo} onChange={event => setYieldTo(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800" /></label>
@@ -274,8 +330,8 @@ export default function ProductsPage() {
               <label className="w-36 shrink-0 text-xs font-bold text-white">Quantity unit<select aria-label="Crop quantity unit" value={quantityUnit} onChange={event => { setQuantityUnit(event.target.value); if (!event.target.value) setMinimumQuantity(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Any unit</option><option value="kg">kg</option><option value="tons">tons</option><option value="quintals">quintals</option><option value="bags">bags</option></select></label>
             </div>
           </div>}
-          <div className="mt-2 -mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0" role="region" aria-label="Marketplace location filters" tabIndex={0}>
-            <div className="flex w-max gap-2">
+          <div className="mt-2 -mx-4 overflow-x-auto overscroll-x-contain px-4 pb-3 sm:mx-0 sm:px-0 hide-scrollbar scroll-smooth snap-x snap-proximity" role="region" aria-label="Marketplace location filters" tabIndex={0}>
+            <div className="flex w-max gap-3 [&>*]:snap-start [&>label]:rounded-2xl [&>label]:border [&>label]:border-white/25 [&>label]:bg-white/10 [&>label]:p-3 [&>label]:shadow-sm [&>label]:backdrop-blur-sm [&>label:last-child]:w-56">
               <label className="w-40 shrink-0 text-xs font-bold text-white">State<select aria-label="Filter marketplace by state" value={selectedState} onChange={event => { setSelectedState(event.target.value); setSelectedDistrict(''); setTalukId(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All states</option>{Array.from(new Set(locations.map(item => item.state))).sort().map(state => <option key={state}>{state}</option>)}</select></label>
               <label className="w-40 shrink-0 text-xs font-bold text-white">District<select aria-label="Filter marketplace by district" disabled={!selectedState} value={selectedDistrict} onChange={event => { setSelectedDistrict(event.target.value); setTalukId(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All districts</option>{Array.from(new Set(locations.filter(item => item.state === selectedState).map(item => item.district))).sort().map(district => <option key={district}>{district}</option>)}</select></label>
               <label className="w-44 shrink-0 text-xs font-bold text-white">Mandal / Taluk<select aria-label="Filter marketplace by mandal or taluk" disabled={!selectedDistrict} value={talukId} onChange={event => setTalukId(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All mandals / taluks</option>{taluks.map(taluk => <option key={taluk.id} value={taluk.id}>{taluk.name}</option>)}</select></label>
@@ -323,12 +379,53 @@ export default function ProductsPage() {
           <input type="checkbox" checked={showCropAggregation} onChange={event => setShowCropAggregation(event.target.checked)} className="h-4 w-4 rounded border-green-400 text-green-700 focus:ring-green-600" />
           aggregate for the selected yield date range
         </label>}
-        {yieldFrom && yieldTo && showCropAggregation && !loadingCrops && !cropError && <div className="mb-4 rounded-2xl border border-green-200 bg-green-50 p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-sm font-black text-green-900">Crop count by crop</h2>
-            <p className="text-xs font-semibold text-green-800">Yield date {yieldFrom || 'any'} to {yieldTo || 'any'}{selectedState ? ` · ${selectedState}` : ''}{selectedDistrict ? ` · ${selectedDistrict}` : ''}{talukId ? ` · ${taluks.find(item => String(item.id) === talukId)?.name || 'Selected mandal / taluk'}` : ''}</p>
+        {yieldFrom && yieldTo && showCropAggregation && !loadingCrops && !cropError && <div className="mb-4 rounded-3xl border border-green-200 bg-gradient-to-br from-green-50 to-white p-4 shadow-sm sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div><h2 className="text-base font-black text-green-950">Crop aggregation by location</h2><p className="mt-1 text-xs font-medium text-green-800">Select multiple locations, then expand State → District → Mandal / Taluk to view crop totals.</p></div>
+            <p className="rounded-full border border-green-200 bg-white px-3 py-1.5 text-xs font-bold text-green-800">{cropAggregation.length} crop groups · {aggregationCount(cropAggregation).toLocaleString('en-IN')} batches</p>
           </div>
-          {cropAggregation.length ? <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{cropAggregation.map(item => { const weight = formatAggregateWeight(item.total_weight_kg); return <div key={item.crop_name} className="rounded-2xl border border-green-200 bg-white px-3 py-2.5"><p className="truncate text-sm font-black text-green-950">{item.crop_name}</p><p className="mt-1 text-xs font-semibold text-green-800">{Number(item.count).toLocaleString('en-IN')} batch{Number(item.count) === 1 ? '' : 'es'}{weight && <> · {weight.quantity.toLocaleString('en-IN', { maximumFractionDigits: 2 })} {weight.unit}</>}{Number(item.total_bags) > 0 && <> · {Number(item.total_bags).toLocaleString('en-IN', { maximumFractionDigits: 2 })} bags</>}</p></div>; })}</div> : <p className="mt-2 text-sm text-green-800">No crop listings match these filters.</p>}
+
+          <div className="mt-4 grid gap-3 lg:grid-cols-3">
+            <section className="rounded-2xl border border-green-100 bg-white p-3 shadow-sm">
+              <div className="mb-2 flex items-center justify-between"><h3 className="text-xs font-black uppercase tracking-wide text-gray-700">States</h3><span className="text-[11px] font-semibold text-green-700">{aggregationStates.length ? `${aggregationStates.length} selected` : 'All states'}</span></div>
+              <div className="max-h-36 space-y-1 overflow-y-auto pr-1">{Array.from(new Set(locations.map(location => location.state))).sort().map(state => <label key={state} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-700 transition hover:bg-green-50"><input type="checkbox" checked={aggregationStates.includes(state)} onChange={() => { const next = aggregationStates.includes(state) ? aggregationStates.filter(value => value !== state) : [...aggregationStates, state]; setAggregationStates(next); const allowed = locations.filter(location => next.length === 0 || next.includes(location.state)).map(location => String(location.id)); setAggregationDistrictIds(current => current.filter(id => allowed.includes(id))); setAggregationTalukIds([]); }} className="h-4 w-4 rounded accent-green-700" />{state}</label>)}</div>
+            </section>
+            <section className="rounded-2xl border border-green-100 bg-white p-3 shadow-sm">
+              <div className="mb-2 flex items-center justify-between"><h3 className="text-xs font-black uppercase tracking-wide text-gray-700">Districts</h3><span className="text-[11px] font-semibold text-green-700">{aggregationDistrictIds.length ? `${aggregationDistrictIds.length} selected` : 'All districts'}</span></div>
+              <div className="max-h-36 space-y-1 overflow-y-auto pr-1">{aggregationDistrictOptions.length ? aggregationDistrictOptions.map(location => <label key={location.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-700 transition hover:bg-green-50"><input type="checkbox" checked={aggregationDistrictIds.includes(String(location.id))} onChange={() => { toggleAggregationSelection(aggregationDistrictIds, setAggregationDistrictIds, String(location.id)); setAggregationTalukIds([]); }} className="h-4 w-4 rounded accent-green-700" /><span className="min-w-0 flex-1 truncate">{location.district}</span><span className="shrink-0 text-[10px] text-gray-400">{location.state}</span></label>) : <p className="px-2 py-3 text-xs text-gray-400">Choose a state to see its districts.</p>}</div>
+            </section>
+            <section className="rounded-2xl border border-green-100 bg-white p-3 shadow-sm">
+              <div className="mb-2 flex items-center justify-between"><h3 className="text-xs font-black uppercase tracking-wide text-gray-700">Mandals / Taluks</h3><span className="text-[11px] font-semibold text-green-700">{aggregationTalukIds.length ? `${aggregationTalukIds.length} selected` : 'All mandals / taluks'}</span></div>
+              <div className="max-h-36 space-y-1 overflow-y-auto pr-1">{aggregationDistrictIds.length === 0 ? <p className="px-2 py-3 text-xs text-gray-400">Choose districts to see mandals / taluks.</p> : aggregationTalukOptions.length ? aggregationTalukOptions.map(taluk => <label key={`${taluk.districtId}-${taluk.id}`} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-700 transition hover:bg-green-50"><input type="checkbox" checked={aggregationTalukIds.includes(String(taluk.id))} onChange={() => toggleAggregationSelection(aggregationTalukIds, setAggregationTalukIds, String(taluk.id))} className="h-4 w-4 rounded accent-green-700" /><span className="min-w-0 flex-1 truncate">{taluk.name}</span><span className="shrink-0 text-[10px] text-gray-400">{locations.find(location => location.id === taluk.districtId)?.district}</span></label>) : <p className="px-2 py-3 text-xs text-gray-400">No mandals / taluks found for the selected districts.</p>}</div>
+            </section>
+          </div>
+
+          {groupedCropAggregation.length ? <div className="mt-4 space-y-2">
+            {groupedCropAggregation.map(stateGroup => {
+              const stateRows = stateGroup.districts.flatMap(districtGroup => districtGroup.mandals.flatMap(mandalGroup => mandalGroup.crops));
+              const stateKey = JSON.stringify(['state', stateGroup.state]);
+              const stateOpen = !!expandedAggregation[stateKey];
+              return <section key={stateGroup.state} className="overflow-hidden rounded-2xl border border-green-200 bg-white shadow-sm">
+                <button aria-expanded={stateOpen} onClick={() => toggleAggregationNode(stateKey)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-green-50"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-green-100 text-green-800"><MapPin className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-black text-green-950">{stateGroup.state}</span><span className="text-xs font-medium text-gray-500">{stateGroup.districts.length} districts · {aggregationCount(stateRows).toLocaleString('en-IN')} batches</span></span><ChevronDown className={`h-4 w-4 text-green-700 transition-transform ${stateOpen ? 'rotate-180' : ''}`} /></button>
+                {stateOpen && <div className="space-y-2 border-t border-green-100 bg-green-50/40 p-2 sm:p-3">{stateGroup.districts.map(districtGroup => {
+                  const districtRows = districtGroup.mandals.flatMap(mandalGroup => mandalGroup.crops);
+              const districtKey = JSON.stringify(['district', stateGroup.state, districtGroup.district]);
+                  const districtOpen = !!expandedAggregation[districtKey];
+                  return <section key={`${stateGroup.state}-${districtGroup.district}`} className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                    <button aria-expanded={districtOpen} onClick={() => toggleAggregationNode(districtKey)} className="flex w-full items-center gap-3 px-3 py-3 text-left transition hover:bg-gray-50"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700"><MapPin className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-gray-900">{districtGroup.district}</span><span className="text-xs text-gray-500">{districtGroup.mandals.length} mandals / taluks · {aggregationCount(districtRows).toLocaleString('en-IN')} batches</span></span><ChevronDown className={`h-4 w-4 text-gray-500 transition-transform ${districtOpen ? 'rotate-180' : ''}`} /></button>
+                    {districtOpen && <div className="space-y-2 border-t border-gray-100 p-2">{districtGroup.mandals.map(mandalGroup => {
+                      const mandalKey = JSON.stringify(['mandal', stateGroup.state, districtGroup.district, mandalGroup.taluk]);
+                      const mandalOpen = !!expandedAggregation[mandalKey];
+                      return <section key={`${districtGroup.district}-${mandalGroup.taluk}`} className="overflow-hidden rounded-xl border border-gray-100 bg-gray-50">
+                        <button aria-expanded={mandalOpen} onClick={() => toggleAggregationNode(mandalKey)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-green-50"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-green-700"><Sprout className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-gray-800">{mandalGroup.taluk}</span><span className="text-xs text-gray-500">{aggregationCount(mandalGroup.crops).toLocaleString('en-IN')} batches</span></span><ChevronDown className={`h-4 w-4 text-gray-500 transition-transform ${mandalOpen ? 'rotate-180' : ''}`} /></button>
+                        {mandalOpen && <div className="grid gap-2 border-t border-gray-100 bg-white p-2 sm:grid-cols-2 lg:grid-cols-3">{mandalGroup.crops.map(item => { const weight = formatAggregateWeight(item.total_weight_kg); return <div key={`${mandalGroup.taluk}-${item.crop_name}`} className="rounded-xl border border-green-100 bg-green-50/50 px-3 py-2.5"><p className="truncate text-sm font-black text-green-950">{item.crop_name}</p><p className="mt-1 text-xs font-semibold text-green-800">{Number(item.count).toLocaleString('en-IN')} batch{Number(item.count) === 1 ? '' : 'es'}{weight && <> · {weight.quantity.toLocaleString('en-IN', { maximumFractionDigits: 2 })} {weight.unit}</>}{Number(item.total_bags) > 0 && <> · {Number(item.total_bags).toLocaleString('en-IN', { maximumFractionDigits: 2 })} bags</>}</p></div>; })}</div>}
+                      </section>;
+                    })}</div>}
+                  </section>;
+                })}</div>}
+              </section>;
+            })}
+          </div> : <p className="mt-4 rounded-2xl border border-dashed border-green-200 bg-white p-5 text-center text-sm text-green-800">No crop listings match the selected dates and locations.</p>}
         </div>}
         {!loadingCrops && !cropError && <p className="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">{cropListings.length} crop batch{cropListings.length === 1 ? '' : 'es'} available</p>}
         {cropError ? <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">{cropError}<button onClick={() => loadCropListings(search)} className="ml-2 font-bold underline">Try again</button></div>

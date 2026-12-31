@@ -1160,24 +1160,13 @@ onClick={() => {
           </div>
         )}
 
-        {/* Results header */}
-        <section className="px-6 mb-4 relative z-10 flex items-center justify-start overflow-x-auto hide-scrollbar">
-          <div className="flex max-w-full flex-nowrap items-center justify-start gap-1.5 rounded-2xl border border-white/80 bg-white/85 p-1.5 shadow-soft backdrop-blur">
-            <button
-              className="flex h-10 flex-shrink-0 items-center gap-2 rounded-xl border border-transparent px-3.5 text-sm font-bold text-gray-900 transition hover:border-gray-100 hover:bg-gray-50 active:scale-[0.98]"
-              onClick={() => setShowSortMenu(true)}
-            >
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
-                <i className="ph-bold ph-map-pin text-base"></i>
-              </span>
-              <span className="whitespace-nowrap">{sortBy === 'nearby' ? 'Nearby' : 'Most Active'}</span>
-              <i className="ph-bold ph-caret-down text-xs text-gray-400"></i>
+        {!isFpoSearch && <section role="region" aria-label={`${searchType} filters and sort`} tabIndex={0} className="relative z-10 mb-5 overflow-x-auto overscroll-x-contain hide-scrollbar px-6 scroll-smooth snap-x snap-proximity">
+          <div className="flex w-max min-w-full flex-nowrap items-stretch gap-3 py-2 [&>*]:snap-start [&>label:nth-child(5)]:w-56">
+            <button className="flex min-h-[72px] w-48 shrink-0 snap-start items-center gap-3 rounded-2xl border border-green-100 bg-white p-3 text-left shadow-sm transition hover:border-green-200 hover:shadow-md active:scale-[0.99]" onClick={() => setShowSortMenu(true)}>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><i className="ph-bold ph-arrows-down-up text-lg" /></span>
+              <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-wide text-gray-400">Sort by</span><span className="block truncate text-sm font-extrabold text-gray-900">{sortBy === 'nearby' ? 'Nearby' : 'Most Active'}</span></span>
+              <i className="ph-bold ph-caret-down text-xs text-gray-400" />
             </button>
-          </div>
-        </section>
-
-        {!isFpoSearch && <section role="region" aria-label={`${searchType} filters`} tabIndex={0} className="relative z-10 mb-4 overflow-x-auto overscroll-x-contain hide-scrollbar px-6 scroll-smooth">
-          <div className="flex w-max min-w-full flex-nowrap items-stretch gap-2 py-1">
             <label className="w-44 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm">Country<select aria-label="Filter by country" value={filters.country} onChange={event => handleCountryChange(event.target.value)} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800">{COUNTRY_OPTIONS.map(country => <option key={country}>{country}</option>)}</select></label>
             <label className="w-44 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm">State<select aria-label="Filter by state" value={selectedState} onChange={event => applyLocationFilters(event.target.value, '', '')} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All states</option>{Array.from(new Set(locations.map(item => item.state))).sort().map(state => <option key={state}>{state}</option>)}</select></label>
             <label className="w-44 shrink-0 rounded-2xl border border-gray-200 bg-white p-3 text-xs font-bold text-gray-700 shadow-sm">District<select aria-label="Filter by district" disabled={!selectedState} value={selectedDistrict} onChange={event => applyLocationFilters(selectedState, event.target.value, '')} className="mt-2 block w-full rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All districts</option>{Array.from(new Set(locations.filter(item => item.state === selectedState).map(item => item.district))).sort().map(district => <option key={district}>{district}</option>)}</select></label>
