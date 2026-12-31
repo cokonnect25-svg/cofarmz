@@ -218,9 +218,6 @@ export default function ProductsPage() {
       if (cropGrade) params.set('grade', cropGrade);
       if (minimumQuantity && quantityUnit) params.set('minQuantity', minimumQuantity);
       if (quantityUnit) params.set('quantityUnit', quantityUnit);
-      if (talukId) params.set('talukId', talukId);
-      if (selectedState) params.set('state', selectedState);
-      if (selectedDistrict) params.set('district', selectedDistrict);
       if (cropSort === 'nearest' && viewerLocation) {
         params.set('sort', 'nearest');
         params.set('latitude', String(viewerLocation.latitude));
@@ -239,7 +236,7 @@ export default function ProductsPage() {
     } finally {
       setLoadingCrops(false);
     }
-  }, [yieldFrom, yieldTo, talukId, selectedState, selectedDistrict, cropGrade, minimumQuantity, quantityUnit, cropSort, viewerLocation, aggregationStates, aggregationDistrictIds, aggregationTalukIds]);
+  }, [yieldFrom, yieldTo, cropGrade, minimumQuantity, quantityUnit, cropSort, viewerLocation, aggregationStates, aggregationDistrictIds, aggregationTalukIds]);
 
   useEffect(() => {
     fetch(getApiUrl('/api/farmer-products?categoriesOnly=1')).then(r => r.json()).then(data => setExistingCategories(Array.isArray(data) ? data : [])).catch(() => setExistingCategories([]));
@@ -330,13 +327,27 @@ export default function ProductsPage() {
               <label className="w-36 shrink-0 text-xs font-bold text-white">Quantity unit<select aria-label="Crop quantity unit" value={quantityUnit} onChange={event => { setQuantityUnit(event.target.value); if (!event.target.value) setMinimumQuantity(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">Any unit</option><option value="kg">kg</option><option value="tons">tons</option><option value="quintals">quintals</option><option value="bags">bags</option></select></label>
             </div>
           </div>}
-          <div className="mt-2 -mx-4 overflow-x-auto overscroll-x-contain px-4 pb-3 sm:mx-0 sm:px-0 hide-scrollbar scroll-smooth snap-x snap-proximity" role="region" aria-label="Marketplace location filters" tabIndex={0}>
+          {activeTab === 'products' && <div className="mt-2 -mx-4 overflow-x-auto overscroll-x-contain px-4 pb-3 sm:mx-0 sm:px-0 hide-scrollbar scroll-smooth snap-x snap-proximity" role="region" aria-label="Marketplace location filters" tabIndex={0}>
             <div className="flex w-max gap-3 [&>*]:snap-start [&>label]:rounded-2xl [&>label]:border [&>label]:border-white/25 [&>label]:bg-white/10 [&>label]:p-3 [&>label]:shadow-sm [&>label]:backdrop-blur-sm [&>label:last-child]:w-56">
               <label className="w-40 shrink-0 text-xs font-bold text-white">State<select aria-label="Filter marketplace by state" value={selectedState} onChange={event => { setSelectedState(event.target.value); setSelectedDistrict(''); setTalukId(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All states</option>{Array.from(new Set(locations.map(item => item.state))).sort().map(state => <option key={state}>{state}</option>)}</select></label>
               <label className="w-40 shrink-0 text-xs font-bold text-white">District<select aria-label="Filter marketplace by district" disabled={!selectedState} value={selectedDistrict} onChange={event => { setSelectedDistrict(event.target.value); setTalukId(''); }} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All districts</option>{Array.from(new Set(locations.filter(item => item.state === selectedState).map(item => item.district))).sort().map(district => <option key={district}>{district}</option>)}</select></label>
               <label className="w-44 shrink-0 text-xs font-bold text-white">Mandal / Taluk<select aria-label="Filter marketplace by mandal or taluk" disabled={!selectedDistrict} value={talukId} onChange={event => setTalukId(event.target.value)} className="mt-1 block w-full rounded-xl border-0 bg-white px-3 py-2.5 text-sm font-medium text-gray-800"><option value="">All mandals / taluks</option>{taluks.map(taluk => <option key={taluk.id} value={taluk.id}>{taluk.name}</option>)}</select></label>
             </div>
-          </div>
+          </div>}
+          {activeTab === 'crops' && <div className="mt-3 grid gap-3 rounded-2xl border border-white/20 bg-white/10 p-3 sm:grid-cols-3" aria-label="Select multiple crop locations">
+            <section className="rounded-xl bg-white p-3 text-gray-800 shadow-sm">
+              <div className="mb-2 flex items-center justify-between"><h3 className="text-xs font-black uppercase tracking-wide">States</h3><span className="text-[11px] font-semibold text-green-700">{aggregationStates.length ? `${aggregationStates.length} selected` : 'All states'}</span></div>
+              <div className="max-h-32 space-y-1 overflow-y-auto">{Array.from(new Set(locations.map(location => location.state))).sort().map(state => <label key={state} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-green-50"><input type="checkbox" checked={aggregationStates.includes(state)} onChange={() => { const next = aggregationStates.includes(state) ? aggregationStates.filter(value => value !== state) : [...aggregationStates, state]; setAggregationStates(next); const allowed = locations.filter(location => next.length === 0 || next.includes(location.state)).map(location => String(location.id)); setAggregationDistrictIds(current => current.filter(id => allowed.includes(id))); setAggregationTalukIds([]); }} className="h-4 w-4 accent-green-700" />{state}</label>)}</div>
+            </section>
+            <section className="rounded-xl bg-white p-3 text-gray-800 shadow-sm">
+              <div className="mb-2 flex items-center justify-between"><h3 className="text-xs font-black uppercase tracking-wide">Districts</h3><span className="text-[11px] font-semibold text-green-700">{aggregationDistrictIds.length ? `${aggregationDistrictIds.length} selected` : 'All districts'}</span></div>
+              <div className="max-h-32 space-y-1 overflow-y-auto">{aggregationDistrictOptions.length ? aggregationDistrictOptions.map(location => <label key={location.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-green-50"><input type="checkbox" checked={aggregationDistrictIds.includes(String(location.id))} onChange={() => { toggleAggregationSelection(aggregationDistrictIds, setAggregationDistrictIds, String(location.id)); setAggregationTalukIds([]); }} className="h-4 w-4 accent-green-700" /><span className="min-w-0 flex-1 truncate">{location.district}</span><span className="shrink-0 text-[10px] text-gray-400">{location.state}</span></label>) : <p className="px-2 py-2 text-xs text-gray-500">Choose a state to see districts.</p>}</div>
+            </section>
+            <section className="rounded-xl bg-white p-3 text-gray-800 shadow-sm">
+              <div className="mb-2 flex items-center justify-between"><h3 className="text-xs font-black uppercase tracking-wide">Mandals / Taluks</h3><span className="text-[11px] font-semibold text-green-700">{aggregationTalukIds.length ? `${aggregationTalukIds.length} selected` : 'All mandals'}</span></div>
+              <div className="max-h-32 space-y-1 overflow-y-auto">{aggregationDistrictIds.length === 0 ? <p className="px-2 py-2 text-xs text-gray-500">Choose districts to see mandals.</p> : aggregationTalukOptions.length ? aggregationTalukOptions.map(taluk => <label key={`${taluk.districtId}-${taluk.id}`} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-green-50"><input type="checkbox" checked={aggregationTalukIds.includes(String(taluk.id))} onChange={() => toggleAggregationSelection(aggregationTalukIds, setAggregationTalukIds, String(taluk.id))} className="h-4 w-4 accent-green-700" /><span className="min-w-0 flex-1 truncate">{taluk.name}</span><span className="shrink-0 text-[10px] text-gray-400">{locations.find(location => location.id === taluk.districtId)?.district}</span></label>) : <p className="px-2 py-2 text-xs text-gray-500">No mandals found for selected districts.</p>}</div>
+            </section>
+          </div>}
         </div>
       </section>
 

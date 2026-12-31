@@ -95,9 +95,9 @@ export async function GET(request: Request) {
         AND COALESCE(c.is_marketplace_sold, false) = false
         AND (${dateFrom} = '' OR c.expected_yield_date >= NULLIF(${dateFrom}, '')::date)
         AND (${dateTo} = '' OR c.expected_yield_date <= NULLIF(${dateTo}, '')::date)
-        AND (${state} = '' OR d.state = ${state})
-        AND (${district} = '' OR d.district = ${district})
-        AND (${talukId} = '' OR u.taluk_id::text = ${talukId})
+        AND (cardinality(${aggregationStates}::text[]) = 0 OR d.state = ANY(${aggregationStates}::text[]))
+        AND (cardinality(${aggregationDistrictIds}::text[]) = 0 OR d.id::text = ANY(${aggregationDistrictIds}::text[]))
+        AND (cardinality(${aggregationTalukIds}::text[]) = 0 OR u.taluk_id::text = ANY(${aggregationTalukIds}::text[]))
         AND (${grade} = '' OR LOWER(TRIM(COALESCE(c.grade, ''))) = LOWER(TRIM(${grade})))
         AND (${minQuantity} = '' OR (${quantityUnit} <> '' AND c.marketplace_quantity >= NULLIF(${minQuantity}, '')::numeric))
         AND (${quantityUnit} = '' OR LOWER(COALESCE(c.marketplace_unit, '')) = LOWER(${quantityUnit}))
