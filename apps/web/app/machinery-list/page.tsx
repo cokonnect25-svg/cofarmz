@@ -667,7 +667,7 @@ export default function MachineryListPage() {
                 </div>
                 <div className="text-left mt-3">
                   <span className="text-gray-400 text-[9px] md:text-[10px] font-bold uppercase tracking-tight block">Daily rate</span>
-                  <span className="text-emerald-700 font-black text-lg md:text-2xl">â‚¹{machine.price}</span>
+                  <span className="text-emerald-700 font-black text-lg md:text-2xl">{"\u20B9"}{machine.price.toLocaleString('en-IN')}</span>
                   <span className="text-gray-400 text-[10px] md:text-sm font-bold">/day</span>
                 </div>
               </div>
