@@ -113,6 +113,20 @@ interface ProfileListItem {
   viewed_at?: string;
 }
 
+function getReelPoster(url?: string | null) {
+  if (!url) return undefined;
+  const normalized = url.trim().toLowerCase();
+  // Older uploads can contain generated placeholder artwork (for example
+  // "270 x 480") in thumbnail_url. Let the video render its own first frame.
+  if (
+    normalized.includes('via.placeholder.com') ||
+    normalized.includes('placeholder') ||
+    normalized.includes('dummyimage.com') ||
+    /(?:^|[\/_-])270(?:x|%20|%C3%97|%20%C3%97%20|[-_])480(?:[\/_?&#.-]|$)/i.test(normalized)
+  ) return undefined;
+  return url;
+}
+
 function ReelCaption({
   caption,
   expanded,
@@ -860,7 +874,7 @@ function ReelsContent() {
                       if (el) el.muted = isMuted;
                     }}
                     src={Math.abs(idx - currentReelIndex) <= 1 ? reel.video_url : undefined}
-                    poster={reel.thumbnail_url || undefined}
+                    poster={getReelPoster(reel.thumbnail_url)}
                     className="w-full h-full object-cover"
                     preload={Math.abs(idx - currentReelIndex) <= 1 ? "metadata" : "none"}
                     playsInline
