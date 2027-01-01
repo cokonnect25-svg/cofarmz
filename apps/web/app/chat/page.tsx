@@ -455,7 +455,7 @@ const res = await fetch(getApiUrl(`/api/messages/conversations`), {
         <header className="w-full px-6 pb-4 pt-4 sticky top-0 bg-white z-40">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <h1 className="text-3xl font-black text-gray-900">{activeChatTab === 'messages' ? 'Messages' : 'FPO Group'}</h1>
+              <h1 className="text-3xl font-black text-gray-900">Messages</h1>
               {activeChatTab === 'messages' && showRefreshingHint && (
                 <span className="text-[11px] font-bold text-green-700 bg-green-50 px-2 py-1 rounded-full">
                   Updating...
@@ -480,9 +480,9 @@ const res = await fetch(getApiUrl(`/api/messages/conversations`), {
               className="w-full bg-gray-100 rounded-full pl-12 pr-4 py-3 text-sm font-medium text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-green-500/30"
             />
           </div>}
-        <div role="tablist" aria-label="Chat sections" className="grid grid-cols-2 gap-1 border-b border-gray-100 bg-white py-2">
+        <div role="tablist" aria-label="Chat sections" className={`grid ${user?.role === 'farmer' ? 'grid-cols-2' : 'grid-cols-1'} gap-1 border-b border-gray-100 bg-white py-2`}>
           <button role="tab" aria-selected={activeChatTab === 'messages'} onClick={() => setActiveChatTab('messages')} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition ${activeChatTab === 'messages' ? 'bg-green-100 text-green-900' : 'text-gray-500 hover:bg-gray-50'}`}><MessageCircle size={17} aria-hidden="true"/>Messages</button>
-          <button role="tab" aria-selected={activeChatTab === 'fpo-group'} onClick={() => setActiveChatTab('fpo-group')} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition ${activeChatTab === 'fpo-group' ? 'bg-green-100 text-green-900' : 'text-gray-500 hover:bg-gray-50'}`}><Users size={17} aria-hidden="true"/>FPO Group</button>
+          {user?.role === 'farmer' && <button role="tab" aria-selected={activeChatTab === 'fpo-group'} onClick={() => setActiveChatTab('fpo-group')} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition ${activeChatTab === 'fpo-group' ? 'bg-green-100 text-green-900' : 'text-gray-500 hover:bg-gray-50'}`}><Users size={17} aria-hidden="true"/>FPO Group</button>}
         </div>
         </header>
         {activeChatTab === 'fpo-group' ? <FarmerFpo key={user?.id} mode="thread"/> : <>

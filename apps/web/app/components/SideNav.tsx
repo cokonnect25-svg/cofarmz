@@ -52,6 +52,7 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
   const bookingsActive = pathname === '/bookings';
   const messagesActive = pathname === '/chat';
   const isBuyer = user?.role === 'buyer';
+  const isFarmer = user?.role === 'farmer';
   const closeDrawer = () => drawer.current?.close();
 
   async function openMyCrops() {
@@ -135,7 +136,7 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
   }
 
   useEffect(() => {
-    if (!isAuthenticated || !user?.id) {
+    if (!isAuthenticated || !user?.id || !isFarmer) {
       setMyFpo(null);
       return;
     }
@@ -151,7 +152,7 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
       })
       .catch(() => { if (!controller.signal.aborted) setMyFpo(null); });
     return () => controller.abort();
-  }, [isAuthenticated, user?.id]);
+  }, [isAuthenticated, user?.id, isFarmer]);
 
   async function handleSignOut() {
     setIsSigningOut(true);
@@ -211,7 +212,7 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
                   <UserAvatar image={user?.image || ''} name={user?.name || 'My Profile'} size={40} className="size-10 shrink-0 rounded-full border border-green-200 bg-white object-cover" />
                   <h2 id="cofarmz-side-nav-title" className="truncate text-base font-black tracking-tight text-green-950">{user?.name || 'My Profile'}</h2>
                 </Link>
-                {isAuthenticated && <Link href={myFpo ? '/fpo-group' : '/digital-fpos'} onClick={closeDrawer} className="mt-2 flex min-w-0 items-center gap-2 rounded-lg pl-[52px] text-xs font-bold text-green-800 hover:text-green-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                {isAuthenticated && isFarmer && <Link href={myFpo ? '/fpo-group' : '/digital-fpos'} onClick={closeDrawer} className="mt-2 flex min-w-0 items-center gap-2 rounded-lg pl-[52px] text-xs font-bold text-green-800 hover:text-green-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
                   <i aria-hidden="true" className="ph-fill ph-users-three shrink-0 text-base" />
                   <span className="truncate">{myFpo ? (myFpo.taluk || myFpo.district ? `${myFpo.taluk || myFpo.district} Digital FPO` : myFpo.name || 'My FPO group') : 'Digital FPOs'}</span>
                 </Link>}
@@ -352,7 +353,7 @@ export default function SideNav({ pathname, isAuthenticated, onOpen }: SideNavPr
               <button type="button" disabled={deletingCropId === crop.id} onClick={() => void deleteCrop(crop)} aria-label={`Delete ${crop.crop_name}`} className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-red-600 hover:bg-red-50 disabled:opacity-50">{deletingCropId === crop.id ? <span className="size-4 animate-spin rounded-full border-2 border-red-200 border-t-red-600" /> : <Trash2 size={16} />}</button>
             </article>
           )) : !cropsLoading && <div className="py-8 text-center"><Wheat className="mx-auto mb-2 text-green-300" size={30} /><p className="text-sm font-semibold text-gray-700">No crops added yet</p><p className="mt-1 text-xs text-gray-500">Add a crop to show it on your profile.</p></div>}
-          <button type="button" onClick={() => { setCropsError(''); setAddingCrop(true); }} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-4 text-sm font-bold text-white hover:bg-green-800"><Plus size={18} />Add Crop</button>
+          <button type="button" onClick={() => { setCropsError(''); setAddingCrop(true); }} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-4 text-sm font-bold text-white hover:bg-green-800"><Plus size={18} /> {isBuyer ? 'Add Commodity' : 'Add Crop'}</button>
         </div>}
       </dialog>
     </>
