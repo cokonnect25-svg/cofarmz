@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 type ReferralSummary = {
   code: string;
   link: string;
+  referrals: Array<{ id: string; name: string; status: string; created_at: string }>;
 };
 
 export default function ReferralRewardsPanel() {
@@ -54,12 +55,13 @@ export default function ReferralRewardsPanel() {
 
   async function shareLink() {
     if (!summary?.link) return;
+    const shareText = `Join me on CoFarmz! Sign up using my referral link: ${summary.link}`;
     if (Capacitor.isNativePlatform()) {
-      await Share.share({ title: 'Join CoFarmz', text: 'Join me on CoFarmz.', url: summary.link }).catch(() => {});
+      await Share.share({ title: 'Join CoFarmz', text: shareText, url: summary.link }).catch(() => {});
       return;
     }
     if (navigator.share) {
-      await navigator.share({ title: 'Join CoFarmz', text: 'Join me on CoFarmz.', url: summary.link }).catch(() => {});
+      await navigator.share({ title: 'Join CoFarmz', text: shareText }).catch(() => {});
     } else {
       await copyLink();
     }
@@ -88,6 +90,15 @@ export default function ReferralRewardsPanel() {
         </div>
       </> : <p className="mt-3 text-xs text-gray-600" role="status">{message || 'Loading your referral link…'}</p>}
       {summary && message && <p className="mt-2 text-xs font-medium text-green-800" role="status">{message}</p>}
+      {summary && <div className="mt-4 border-t border-green-200 pt-3">
+        <h3 className="text-xs font-bold uppercase tracking-wide text-gray-600">People who joined with your link ({summary.referrals.length})</h3>
+        {summary.referrals.length ? <ul className="mt-2 divide-y divide-green-100">
+          {summary.referrals.map(referral => <li key={referral.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <span className="min-w-0 truncate font-semibold text-gray-800">{referral.name}</span>
+            <span className="shrink-0 text-xs text-gray-500">{new Date(referral.created_at).toLocaleDateString()}</span>
+          </li>)}
+        </ul> : <p className="mt-1 text-xs text-gray-500">No one has joined through your link yet.</p>}
+      </div>}
     </section>
   );
 }

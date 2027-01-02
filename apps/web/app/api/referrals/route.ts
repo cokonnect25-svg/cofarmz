@@ -32,10 +32,21 @@ export async function GET(request: Request) {
     }
     if (!profile?.referral_code) throw new Error('Referral code could not be created');
 
+    const referrals = await sql`
+      SELECT referred.id, COALESCE(referred.name, 'CoFarmz member') AS name,
+        a.status, a.created_at
+      FROM referral_attributions a
+      JOIN "user" referred ON referred.id = a.referred_user_id
+      WHERE a.referrer_user_id = ${actor.id}
+      ORDER BY a.created_at DESC
+      LIMIT 100
+    `;
+
     const origin = new URL(request.url).origin;
     return reply({
       code: profile.referral_code,
       link: `${origin}/signup?ref=${encodeURIComponent(profile.referral_code)}`,
+      referrals,
     });
   } catch (error) {
     if (error instanceof FpoError) return reply({ error: error.message }, error.status);
