@@ -9,6 +9,8 @@ function BottomNavContent() {
   const searchParams = useSearchParams();
   const nearbyType = searchParams.get('type');
 
+  if (pathname?.startsWith('/reels')) return null;
+
   const isActive = (path: string, queryType?: string) => {
     if (path === '/') return pathname === '/';
     if (path === '/nearby-farmers' && queryType) {

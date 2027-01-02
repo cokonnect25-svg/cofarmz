@@ -26,7 +26,7 @@ export default function SignupPage() {
   const [userType, setUserType] = useState<'farmer' | 'buyer' | 'supplier' | 'fpo'>('farmer');
   const [supplierTypes, setSupplierTypes] = useState<Array<'commodities' | 'equipment'>>(['commodities']);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
-  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -448,3 +448,4 @@ export default function SignupPage() {
     </div>
   );
 }
+

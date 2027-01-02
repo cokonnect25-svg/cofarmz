@@ -804,15 +804,36 @@ function ReelsContent() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[100dvh] bg-black">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600"></div>
+      <div className="fixed inset-0 z-[10020] flex flex-col bg-black text-white animate-reels-enter" aria-label="Loading tales">
+        <div className="h-12 shrink-0 border-b border-white/10 px-4 flex items-center gap-3">
+          <button onClick={() => router.back()} className="text-white/80 hover:text-white" aria-label="Go back">
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <h1 className="text-lg font-bold">Farm Tales</h1>
+        </div>
+        <div className="relative flex-1 overflow-hidden bg-gradient-to-b from-zinc-900 via-black to-black">
+          <div className="absolute inset-x-0 top-0 h-1 bg-white/10 overflow-hidden">
+            <div className="h-full w-1/3 bg-rose-500 animate-reels-loading" />
+          </div>
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
+            <div className="h-12 w-12 rounded-full border border-white/15 bg-white/5 backdrop-blur-sm flex items-center justify-center">
+              <div className="h-6 w-6 rounded-full border-2 border-white/25 border-t-white animate-spin" />
+            </div>
+            <p className="text-sm font-medium text-white/65">Loading tales…</p>
+          </div>
+          <div className="absolute bottom-6 left-5 right-16 space-y-3 opacity-50">
+            <div className="h-3 w-28 rounded-full bg-white/20 animate-pulse" />
+            <div className="h-3 w-52 max-w-full rounded-full bg-white/15 animate-pulse" />
+            <div className="h-3 w-36 rounded-full bg-white/10 animate-pulse" />
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
     <div
-      className="fixed inset-0 bg-black flex flex-col"
+      className="fixed inset-0 bg-black flex flex-col animate-reels-enter"
       style={{ zIndex: 10020 }}
     >
       {/* Header */}
